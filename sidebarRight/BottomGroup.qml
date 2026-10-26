@@ -49,7 +49,7 @@ Rectangle {
         id: endSound
 
         function playSound() {
-            command = ["ffplay", "/home/andrei/Downloads/ElevenLabs_Alarm_from_a_kitchen_timer_when_baking_time_is_over,_sharp_and_clear.mp3", "-autoexit", "-nodisp"];
+            command = ["ffplay", "/home/andrei/.local/share/sidebar/mp3/ElevenLabs_Alarm_from_a_kitchen_timer_when_baking_time_is_over,_sharp_and_clear.mp3", "-autoexit", "-nodisp"];
             running = true;
         }
     }
