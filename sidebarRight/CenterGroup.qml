@@ -226,24 +226,97 @@ Rectangle {
             readonly property bool isDoneTab: ListView.view && ListView.view.objectName === "doneList"
             readonly property bool showItem: isDoneTab ? model.done : !model.done
 
+            // completion animation state
+            property bool ticked: model.done   // checkbox look; flips at the start of the animation
+            property real strike: model.done ? 1 : 0 // 0..1, strikethrough sweep
+            property real burst: 0              // 0..1, particles around the checkbox
+            property real flash: 0              // 1..0, accent glow on the card
+            property real slide: 0              // 0..1, card leaving
+            property int slideDir: 1
+            readonly property bool busy: completeAnim.running || undoAnim.running
+
+            function resetVisuals() {
+                ticked = model.done;
+                strike = model.done ? 1 : 0;
+                burst = 0;
+                flash = 0;
+                slide = 0;
+                checkPop.scale = 1;
+            }
+
+            function commit(done) {
+                var target_uid = model.uid;
+                todoModel.setProperty(index, "done", done);
+                root.updateCounts();
+                editTask.completeTask(target_uid);
+            }
+
+            function toggle() {
+                if (busy)
+                    return;
+                if (model.done)
+                    undoAnim.start();
+                else
+                    completeAnim.start();
+            }
+
+            onShowItemChanged: if (showItem) resetVisuals()
+
             width: ListView.view ? ListView.view.width : 0
-            // collapse (after a short pause so the checkbox fill is visible) instead of popping out
             implicitHeight: showItem ? contentCard.implicitHeight + 10 : 0
             opacity: showItem ? 1 : 0
             visible: opacity > 0
-            clip: true
+            clip: !showItem // only while collapsing, so the burst isn't cut off
 
             Behavior on implicitHeight {
-                SequentialAnimation {
-                    PauseAnimation { duration: taskItem.showItem ? 0 : 180 }
-                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-                }
+                NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
             }
             Behavior on opacity {
-                SequentialAnimation {
-                    PauseAnimation { duration: taskItem.showItem ? 0 : 180 }
-                    NumberAnimation { duration: 200 }
+                NumberAnimation { duration: 160 }
+            }
+
+            // tick -> pop + burst + glow, strike sweeps across, card slides off, dot flies to "Done"
+            SequentialAnimation {
+                id: completeAnim
+
+                ScriptAction {
+                    script: {
+                        taskItem.ticked = true;
+                        taskItem.slideDir = 1;
+                    }
                 }
+                ParallelAnimation {
+                    SequentialAnimation {
+                        NumberAnimation { target: checkPop; property: "scale"; to: 1.35; duration: 110; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: checkPop; property: "scale"; to: 1; duration: 320; easing.type: Easing.OutBack; easing.overshoot: 3 }
+                    }
+                    NumberAnimation { target: taskItem; property: "burst"; from: 0; to: 1; duration: 650; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: taskItem; property: "flash"; from: 1; to: 0; duration: 800; easing.type: Easing.OutQuad }
+                    SequentialAnimation {
+                        PauseAnimation { duration: 90 }
+                        NumberAnimation { target: taskItem; property: "strike"; from: 0; to: 1; duration: 450; easing.type: Easing.InOutCubic }
+                    }
+                }
+                PauseAnimation { duration: 220 }
+                ScriptAction { script: root.flyToDone(check) }
+                NumberAnimation { target: taskItem; property: "slide"; from: 0; to: 1; duration: 300; easing.type: Easing.InCubic }
+                ScriptAction { script: taskItem.commit(true) }
+            }
+
+            // un-tick from the Done tab: strike pulls back, card slides out the other way
+            SequentialAnimation {
+                id: undoAnim
+
+                ScriptAction {
+                    script: {
+                        taskItem.ticked = false;
+                        taskItem.slideDir = -1;
+                    }
+                }
+                NumberAnimation { target: taskItem; property: "strike"; from: 1; to: 0; duration: 300; easing.type: Easing.InOutCubic }
+                PauseAnimation { duration: 120 }
+                NumberAnimation { target: taskItem; property: "slide"; from: 0; to: 1; duration: 240; easing.type: Easing.InCubic }
+                ScriptAction { script: taskItem.commit(false) }
             }
 
             HoverHandler {
@@ -258,14 +331,16 @@ Rectangle {
                 anchors.top: parent.top
                 anchors.topMargin: 5
                 implicitHeight: Math.max(rowLayout.implicitHeight, 26) + 20
-                color: cardHover.hovered ? root.lsTaskBgHover : root.lsTaskBg
                 radius: 10
-                border.color: cardHover.hovered ? Qt.alpha(root.btnSelected, 0.5) : root.taskBorder
+                color: Qt.tint(cardHover.hovered && !taskItem.busy ? root.lsTaskBgHover : root.lsTaskBg, Qt.alpha(root.btnSelected, 0.35 * taskItem.flash))
+                border.color: taskItem.flash > 0.01 ? Qt.alpha(root.btnSelected, 0.5 + 0.5 * taskItem.flash) : cardHover.hovered ? Qt.alpha(root.btnSelected, 0.5) : root.taskBorder
+                opacity: 1 - taskItem.slide
+                transform: Translate {
+                    x: taskItem.slideDir * 70 * taskItem.slide * taskItem.slide
+                }
 
                 Behavior on color {
-                    ColorAnimation { duration: 120 }
-                }
-                Behavior on border.color {
+                    enabled: !taskItem.busy
                     ColorAnimation { duration: 120 }
                 }
 
@@ -279,69 +354,135 @@ Rectangle {
                     anchors.bottomMargin: 10
                     spacing: 12
 
-                    // checkbox: toggles done/undone (sync-tasks --complete toggles)
-                    Rectangle {
-                        id: check
+                    // checkbox (sync-tasks --complete toggles)
+                    Item {
+                        id: checkPop
 
                         Layout.alignment: Qt.AlignVCenter
                         implicitWidth: 22
                         implicitHeight: 22
-                        radius: 11
-                        color: model.done ? root.btnSelected : (checkArea.containsMouse ? Qt.alpha(root.btnSelected, 0.2) : "transparent")
-                        border.width: 2
-                        border.color: model.done || checkArea.containsMouse ? root.btnSelected : root.btnTextUnselectedColor
-                        scale: checkArea.pressed ? 0.85 : 1
 
-                        Text {
+                        // ring + particles, drawn behind the checkbox
+                        Rectangle {
                             anchors.centerIn: parent
-                            text: ""
-                            font.pixelSize: 11
-                            color: "white"
-                            opacity: model.done ? 1 : 0
-                            scale: model.done ? 1 : 0.4
+                            width: 22 + 24 * taskItem.burst
+                            height: width
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 2.5 * (1 - taskItem.burst)
+                            border.color: root.btnSelected
+                            opacity: taskItem.burst > 0 && taskItem.burst < 1 ? 0.9 * (1 - taskItem.burst) : 0
+                        }
 
-                            Behavior on opacity {
-                                NumberAnimation { duration: 150 }
-                            }
-                            Behavior on scale {
-                                NumberAnimation { duration: 200; easing.type: Easing.OutBack }
+                        Repeater {
+                            model: 10
+
+                            Rectangle {
+                                required property int index
+                                readonly property real angle: index * Math.PI / 5 + 0.3
+                                readonly property real dist: 13 + 13 * taskItem.burst * (index % 2 ? 0.75 : 1)
+
+                                width: 4.5 * (1 - 0.6 * taskItem.burst)
+                                height: width
+                                radius: width / 2
+                                x: checkPop.width / 2 + Math.cos(angle) * dist - width / 2
+                                y: checkPop.height / 2 + Math.sin(angle) * dist - height / 2
+                                color: ["#5d5fef", "#cba6f7", "#89b4fa"][index % 3]
+                                opacity: taskItem.burst > 0 && taskItem.burst < 1 ? 1 - taskItem.burst : 0
                             }
                         }
 
-                        MouseArea {
-                            id: checkArea
+                        Rectangle {
+                            id: check
 
                             anchors.fill: parent
-                            anchors.margins: -6
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                var target_uid = model.uid;
-                                todoModel.setProperty(index, "done", !model.done);
-                                root.updateCounts();
-                                editTask.completeTask(target_uid);
-                            }
-                        }
+                            radius: 11
+                            color: taskItem.ticked ? root.btnSelected : (checkArea.containsMouse ? Qt.alpha(root.btnSelected, 0.2) : "transparent")
+                            border.width: 2
+                            border.color: taskItem.ticked || checkArea.containsMouse ? root.btnSelected : root.btnTextUnselectedColor
+                            scale: checkArea.pressed ? 0.85 : 1
 
-                        Behavior on color {
-                            ColorAnimation { duration: 150 }
-                        }
-                        Behavior on border.color {
-                            ColorAnimation { duration: 150 }
-                        }
-                        Behavior on scale {
-                            NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
+                            Text {
+                                anchors.centerIn: parent
+                                text: ""
+                                font.pixelSize: 11
+                                color: "white"
+                                opacity: taskItem.ticked ? 1 : 0
+                                scale: taskItem.ticked ? 1 : 0.3
+                                rotation: taskItem.ticked ? 0 : -30
+
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 150 }
+                                }
+                                Behavior on scale {
+                                    NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2.5 }
+                                }
+                                Behavior on rotation {
+                                    NumberAnimation { duration: 260; easing.type: Easing.OutBack }
+                                }
+                            }
+
+                            MouseArea {
+                                id: checkArea
+
+                                anchors.fill: parent
+                                anchors.margins: -6
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: taskItem.toggle()
+                            }
+
+                            Behavior on color {
+                                ColorAnimation { duration: 150 }
+                            }
+                            Behavior on border.color {
+                                ColorAnimation { duration: 150 }
+                            }
+                            Behavior on scale {
+                                NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
+                            }
                         }
                     }
 
-                    Label {
-                        text: model.description
+                    // the text, plus a struck-through, dimmed copy revealed left to right
+                    Item {
+                        id: labelBox
+
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 15
-                        font.strikeout: model.done
-                        color: model.done ? root.dtaskColor : root.ndtaskColor
+                        implicitHeight: baseLabel.implicitHeight
+
+                        Item {
+                            x: labelBox.width * taskItem.strike
+                            width: labelBox.width - x
+                            height: parent.height
+                            clip: true
+
+                            Label {
+                                id: baseLabel
+                                x: -parent.x
+                                width: labelBox.width
+                                text: model.description
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 15
+                                color: root.ndtaskColor
+                            }
+                        }
+
+                        Item {
+                            width: labelBox.width * taskItem.strike
+                            height: parent.height
+                            clip: true
+
+                            Label {
+                                width: labelBox.width
+                                text: model.description
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 15
+                                font.strikeout: true
+                                color: root.dtaskColor
+                            }
+                        }
                     }
 
                     // delete: fades in on hover
@@ -353,7 +494,7 @@ Rectangle {
                         implicitHeight: 28
                         radius: 8
                         color: deleteArea.containsMouse ? Qt.alpha(root.dangerColor, 0.15) : "transparent"
-                        opacity: cardHover.hovered ? 1 : 0
+                        opacity: cardHover.hovered && !taskItem.busy ? 1 : 0
 
                         Text {
                             anchors.centerIn: parent
@@ -370,6 +511,7 @@ Rectangle {
                             id: deleteArea
 
                             anchors.fill: parent
+                            enabled: !taskItem.busy
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -853,6 +995,48 @@ Rectangle {
 
         }
 
+    }
+
+    // little dot that arcs from a ticked checkbox to the "Done" tab's badge
+    function flyToDone(fromItem) {
+        const from = fromItem.mapToItem(root, fromItem.width / 2, fromItem.height / 2);
+        const to = tabBtn2.contentItem.badgePoint(root);
+        flyDot.x = from.x - flyDot.width / 2;
+        flyDot.y = from.y - flyDot.height / 2;
+        flyX.to = to.x - flyDot.width / 2;
+        flyY.to = to.y - flyDot.height / 2;
+        flyAnim.restart();
+    }
+
+    Rectangle {
+        id: flyDot
+
+        z: 1000
+        width: 10
+        height: 10
+        radius: 5
+        color: root.btnSelected
+        border.width: 2
+        border.color: Qt.lighter(root.btnSelected, 1.5)
+        opacity: 0
+        visible: flyAnim.running
+
+        ParallelAnimation {
+            id: flyAnim
+
+            // x and y on different curves make the path an arc
+            NumberAnimation { id: flyX; target: flyDot; property: "x"; duration: 520; easing.type: Easing.InOutSine }
+            NumberAnimation { id: flyY; target: flyDot; property: "y"; duration: 520; easing.type: Easing.InBack; easing.overshoot: 1.2 }
+            SequentialAnimation {
+                NumberAnimation { target: flyDot; property: "opacity"; from: 0; to: 1; duration: 80 }
+                PauseAnimation { duration: 360 }
+                NumberAnimation { target: flyDot; property: "opacity"; to: 0; duration: 80 }
+            }
+            SequentialAnimation {
+                NumberAnimation { target: flyDot; property: "scale"; from: 0.6; to: 1.2; duration: 260; easing.type: Easing.OutQuad }
+                NumberAnimation { target: flyDot; property: "scale"; to: 0.5; duration: 260; easing.type: Easing.InQuad }
+            }
+        }
     }
 
     // add task button
