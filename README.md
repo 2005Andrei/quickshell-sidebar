@@ -6,4 +6,5 @@ Mainly inspired by end-4 dotfiles, but also other rices I've seen on reddit.
 ![demo](https://raw.githubusercontent.com/2005Andrei/quickshell-sidebar/refs/heads/main/screenshot.png)
 
 
+![demo](https://raw.githubusercontent.com/2005Andrei/quickshell-sidebar/refs/heads/main/screenshot-2.png)
 
