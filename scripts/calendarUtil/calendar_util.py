@@ -19,6 +19,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import sys
 import uuid
 from datetime import date, datetime, time, timedelta
@@ -271,6 +272,8 @@ def cmd_list(args):
         "tasks": list_tasks(start, end),
         "calendars": [{k: c[k] for k in ("name", "color", "writable")} for c in cals],
         "defaultCalendar": default_calendar(cals),
+        # set up by setup-sync.sh; the sidebar shows a sync button when true
+        "syncConfigured": shutil.which("vdirsyncer") is not None and (HOME / ".config/vdirsyncer/config").exists(),
     }))
 
 

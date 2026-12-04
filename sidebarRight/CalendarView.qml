@@ -38,6 +38,7 @@ Item {
     property var periodTasks: ({ "day": [], "week": [], "month": [] })
     property var calendars: []
     property string defaultCalendar: ""
+    property bool syncConfigured: false
     property bool loadedOnce: false
     property string loadError: ""
 
@@ -218,6 +219,7 @@ Item {
                     cal.periodTasks = data.tasks.period;
                     cal.calendars = data.calendars;
                     cal.defaultCalendar = data.defaultCalendar || "";
+                    cal.syncConfigured = data.syncConfigured === true;
                     cal.loadError = "";
                 } catch (e) {
                     cal.loadError = "Couldn't read calendars";
@@ -239,11 +241,28 @@ Item {
         }
     }
 
-    // add/delete, then reload
+    // add/delete, then reload (and push to iCloud/Google right away if vdirsyncer is set up)
     Process {
         id: editProc
         stderr: StdioCollector {
             onStreamFinished: if (this.text.trim()) console.warn("calendar_util: " + this.text.trim())
+        }
+        onExited: {
+            cal.refresh();
+            cal.sync();
+        }
+    }
+
+    function sync() {
+        if (syncConfigured && !syncProc.running)
+            syncProc.running = true;
+    }
+
+    Process {
+        id: syncProc
+        command: ["vdirsyncer", "sync"]
+        stderr: StdioCollector {
+            onStreamFinished: if (this.text.includes("error")) console.warn("vdirsyncer: " + this.text.trim().slice(-300))
         }
         onExited: cal.refresh()
     }
@@ -423,6 +442,29 @@ Item {
                 }
                 Behavior on color {
                     ColorAnimation { duration: 120 }
+                }
+            }
+
+            // vdirsyncer (only once setup-sync.sh has been run)
+            IconButton {
+                visible: cal.syncConfigured
+                icon: "\uf021"
+                iconRotation: syncSpin.angle
+                onClicked: cal.sync()
+
+                QtObject {
+                    id: syncSpin
+                    property real angle: 0
+                }
+                NumberAnimation {
+                    target: syncSpin
+                    property: "angle"
+                    from: 0
+                    to: 360
+                    duration: 900
+                    loops: Animation.Infinite
+                    running: syncProc.running
+                    onRunningChanged: if (!running) syncSpin.angle = 0
                 }
             }
 
@@ -699,6 +741,7 @@ Item {
     component IconButton: Rectangle {
         id: iconBtn
         property string icon: ""
+        property real iconRotation: 0
         signal clicked
 
         implicitWidth: 26
@@ -709,6 +752,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: iconBtn.icon
+            rotation: iconBtn.iconRotation
             font.pixelSize: 11
             color: iconMouse.containsMouse ? cal.colOnSurface : cal.colSubtext
         }
