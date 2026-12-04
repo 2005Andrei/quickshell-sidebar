@@ -177,7 +177,7 @@ ShellRoot {
         IpcHandler {
             target: "linuxLogo"
             function toggleLogo(): void {
-                linuxLogo.isLogoVisisble = !linuxLogo.isLogoVisible;
+                linuxLogo.isLogoVisisble = !linuxLogo.isLogoVisisble;
             }
         }
 

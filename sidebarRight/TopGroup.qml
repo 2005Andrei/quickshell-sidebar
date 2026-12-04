@@ -202,7 +202,7 @@ Rectangle {
                     command: [
                         "bash",
                         "-c",
-                        "while true; do echo \"$(date +'%H:%M:%S'),$(TZ='America/New_York' date +'%H:%M:%S'),$(TZ='Asia/Bangkok' date +'%H:%M:%S'),$(TZ='Europe/Frankfurt' date +'%H:%M:%S')\"; sleep 1; done"
+                        "while true; do echo \"$(date +'%H:%M:%S'),$(TZ='America/New_York' date +'%H:%M:%S'),$(TZ='Asia/Bangkok' date +'%H:%M:%S'),$(TZ='Europe/Berlin' date +'%H:%M:%S')\"; sleep 1; done"
                     ]
 
                     stdout: SplitParser {
@@ -326,7 +326,6 @@ Rectangle {
             count: time.count
             currentIndex: time.currentIndex
 
-            anchors.bottom: view.bottom
             Layout.alignment: Qt.AlignHCenter
         }
     }
