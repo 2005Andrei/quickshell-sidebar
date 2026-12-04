@@ -22,6 +22,7 @@ import re
 import shutil
 import sys
 import uuid
+import zlib
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -111,7 +112,9 @@ def calendars():
         if not c["color"] and color_file.exists():
             c["color"] = color_file.read_text().strip()[:7] or None
         if not c["color"] or not c["color"].startswith("#"):
-            c["color"] = PALETTE[i % len(PALETTE)]
+            # first calendar (your local one) gets the accent; the rest are keyed on
+            # their name so they keep their colour when calendars are added
+            c["color"] = PALETTE[0] if i == 0 else PALETTE[1 + zlib.crc32(c["name"].encode()) % (len(PALETTE) - 1)]
     return out
 
 
