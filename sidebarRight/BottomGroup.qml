@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell.Io
 
 Rectangle {
@@ -34,16 +35,107 @@ Rectangle {
     property color btnTextUnselectedColor: "#8f90a6"
 
     property int focusTime: 1500
+    property int breakTime: 300
+    property int longBreakTime: 900
+    property int cyclesBeforeLongBreak: 4
     property int pomodoroSecondsLeft: 1500
     property int pomodoroLapDuration: 1500
     property bool pomodoroRunning: false
     property bool pomodoroBreak: false
     property bool pomodoroLongBreak: false
-    property int pomodoroCycle: 0
+    property int pomodoroCycle: 0 // focus sessions finished in the current set
+    property real pomodoroEndsAt: 0 // ms timestamp, only meaningful while running
 
-    property real stopwatchTime: 0
+    readonly property color colBreak: "#a6e3a1"
+    readonly property color colLongBreak: "#89dceb"
+    readonly property color phaseColor: pomodoroLongBreak ? colLongBreak : pomodoroBreak ? colBreak : colPrimary
+    readonly property color onPhaseColor: (pomodoroBreak || pomodoroLongBreak) ? "#11111b" : colOnPrimary
+
+    // stopwatch keeps wall-clock time so it doesn't drift like a 10ms Timer counter would
+    property real stopwatchTime: 0 // elapsed ms
+    property real stopwatchBase: 0 // ms accumulated before the current run
+    property real stopwatchStartedAt: 0
     property bool stopwatchRunning: false
     property bool showTimeDialog: false
+
+    onPomodoroRunningChanged: {
+        if (pomodoroRunning)
+            pomodoroEndsAt = Date.now() + pomodoroSecondsLeft * 1000;
+    }
+
+    onStopwatchRunningChanged: {
+        if (stopwatchRunning) {
+            stopwatchStartedAt = Date.now();
+        } else {
+            stopwatchBase = stopwatchBase + (Date.now() - stopwatchStartedAt);
+            stopwatchTime = stopwatchBase;
+        }
+    }
+
+    function phaseDuration() {
+        return pomodoroLongBreak ? longBreakTime : pomodoroBreak ? breakTime : focusTime;
+    }
+
+    function enterPhase(isBreak, isLong) {
+        pomodoroBreak = isBreak && !isLong;
+        pomodoroLongBreak = isLong;
+        pomodoroLapDuration = phaseDuration();
+        pomodoroSecondsLeft = pomodoroLapDuration;
+    }
+
+    // called when a phase ends (or is skipped): focus -> break -> focus ..., long break every N focus sessions
+    function nextPhase() {
+        pomodoroRunning = false;
+        if (!pomodoroBreak && !pomodoroLongBreak) {
+            pomodoroCycle++;
+            enterPhase(true, pomodoroCycle % cyclesBeforeLongBreak === 0);
+        } else {
+            if (pomodoroLongBreak)
+                pomodoroCycle = 0;
+            enterPhase(false, false);
+        }
+    }
+
+    // first press rewinds the current phase, a second press resets the whole session
+    function resetPomodoro() {
+        pomodoroRunning = false;
+        if (pomodoroSecondsLeft < pomodoroLapDuration) {
+            pomodoroSecondsLeft = pomodoroLapDuration;
+        } else {
+            pomodoroCycle = 0;
+            enterPhase(false, false);
+        }
+    }
+
+    function resetStopwatch() {
+        stopwatchRunning = false;
+        stopwatchBase = 0;
+        stopwatchTime = 0;
+        lapsModel.clear();
+    }
+
+    function lap() {
+        if (!stopwatchRunning)
+            return;
+        const total = stopwatchTime;
+        const previous = lapsModel.count > 0 ? lapsModel.get(0).total : 0;
+        lapsModel.insert(0, { "number": lapsModel.count + 1, "split": total - previous, "total": total });
+    }
+
+    // ms -> "mm:ss" (or "h:mm:ss"), optionally with ".cc"
+    function formatMs(ms, withCs) {
+        const t = Math.floor(ms / 10);
+        const cs = t % 100;
+        const sec = Math.floor(t / 100) % 60;
+        const min = Math.floor(t / 6000) % 60;
+        const h = Math.floor(t / 360000);
+        let out = (h > 0 ? h + ":" : "") + min.toString().padStart(2, '0') + ":" + sec.toString().padStart(2, '0');
+        return withCs ? out + "." + cs.toString().padStart(2, '0') : out;
+    }
+
+    ListModel {
+        id: lapsModel
+    }
 
     Process {
         id: endSound
@@ -54,28 +146,40 @@ Rectangle {
         }
     }
 
+    Process {
+        id: notifier
+
+        function send(title, body) {
+            command = ["notify-send", "-a", "Pomodoro", "-i", "alarm-symbolic", title, body];
+            running = true;
+        }
+    }
+
     Timer {
         id: pomodoroTimerInternal
-        interval: 1000
+        interval: 250
         running: root.pomodoroRunning
         repeat: true
         onTriggered: {
-            if (root.pomodoroSecondsLeft > 0) {
-                root.pomodoroSecondsLeft--;
-            } else {
-                root.pomodoroRunning = false;
+            root.pomodoroSecondsLeft = Math.max(0, Math.ceil((root.pomodoroEndsAt - Date.now()) / 1000));
+            if (root.pomodoroSecondsLeft === 0) {
+                const wasFocus = !root.pomodoroBreak && !root.pomodoroLongBreak;
                 endSound.playSound();
-                root.pomodoroSecondsLeft = root.pomodoroLapDuration;
+                root.nextPhase();
+                if (wasFocus)
+                    notifier.send(root.pomodoroLongBreak ? "Time for a long break" : "Time for a break", "Focus session " + root.pomodoroCycle + " done.");
+                else
+                    notifier.send("Break's over", "Back to focus.");
             }
         }
     }
 
     Timer {
         id: stopwatchTimerInternal
-        interval: 10
+        interval: 30
         running: root.stopwatchRunning
         repeat: true
-        onTriggered: root.stopwatchTime += 1
+        onTriggered: root.stopwatchTime = root.stopwatchBase + (Date.now() - root.stopwatchStartedAt)
     }
 
     // keybindings
@@ -94,13 +198,13 @@ Rectangle {
                 root.stopwatchRunning = !root.stopwatchRunning;
             event.accepted = true;
         } else if (event.key === Qt.Key_R) {
-            if (tabBar.currentIndex === 0) {
-                root.pomodoroRunning = false;
-                root.pomodoroSecondsLeft = root.pomodoroLapDuration;
-            } else {
-                root.stopwatchRunning = false;
-                root.stopwatchTime = 0;
-            }
+            if (tabBar.currentIndex === 0)
+                root.resetPomodoro();
+            else
+                root.resetStopwatch();
+            event.accepted = true;
+        } else if (event.key === Qt.Key_L && tabBar.currentIndex === 1) {
+            root.lap();
             event.accepted = true;
         } else if (event.key === Qt.Key_Escape) {
             if (timeInput.activeFocus) {
@@ -327,27 +431,58 @@ Rectangle {
                         implicitWidth: 200
                         implicitHeight: 200
 
-                        Canvas {
-                            anchors.fill: parent
+                        Shape {
+                            id: ring
+
                             property real progress: root.pomodoroLapDuration > 0 ? (root.pomodoroSecondsLeft / root.pomodoroLapDuration) : 0
+                            readonly property real r: width / 2 - 8
 
-                            onProgressChanged: requestPaint()
+                            anchors.fill: parent
+                            preferredRendererType: Shape.CurveRenderer
 
-                            onPaint: {
-                                var ctx = getContext("2d");
-                                ctx.clearRect(0, 0, width, height);
+                            // ticks once a second; animate between ticks so the arc moves smoothly
+                            Behavior on progress {
+                                NumberAnimation { duration: 1000; easing.type: Easing.Linear }
+                            }
 
-                                ctx.beginPath();
-                                ctx.arc(width / 2, height / 2, width / 2 - 8, 0, 2 * Math.PI);
-                                ctx.lineWidth = 8;
-                                ctx.strokeStyle = root.colLayer2;
-                                ctx.stroke();
+                            ShapePath {
+                                strokeColor: root.colLayer2
+                                strokeWidth: 8
+                                fillColor: "transparent"
 
-                                ctx.beginPath();
-                                ctx.arc(width / 2, height / 2, width / 2 - 8, -Math.PI / 2, -Math.PI / 2 + (progress * 2 * Math.PI));
-                                ctx.lineWidth = 8;
-                                ctx.strokeStyle = root.colPrimary;
-                                ctx.stroke();
+                                PathAngleArc {
+                                    centerX: ring.width / 2
+                                    centerY: ring.height / 2
+                                    radiusX: ring.r
+                                    radiusY: ring.r
+                                    startAngle: 0
+                                    sweepAngle: 360
+                                }
+                            }
+
+                            ShapePath {
+                                strokeColor: ring.progress > 0.001 ? ringColor.color : "transparent"
+                                strokeWidth: 8
+                                fillColor: "transparent"
+                                capStyle: ShapePath.RoundCap
+
+                                PathAngleArc {
+                                    centerX: ring.width / 2
+                                    centerY: ring.height / 2
+                                    radiusX: ring.r
+                                    radiusY: ring.r
+                                    startAngle: -90
+                                    sweepAngle: 360 * ring.progress
+                                }
+                            }
+
+                            // animated copy of the phase colour
+                            QtObject {
+                                id: ringColor
+                                property color color: root.phaseColor
+                                Behavior on color {
+                                    ColorAnimation { duration: 400 }
+                                }
                             }
                         }
 
@@ -416,9 +551,16 @@ Rectangle {
                                         let intTime = parseInt(text);
                                         let seconds = newTime - intTime;
                                         if (!isNaN(newTime)) {
-                                            root.pomodoroSecondsLeft = (newTime - seconds) * 60 + seconds * 100;
-                                            root.focusTime = (newTime - seconds) * 60 + seconds * 100;
-                                            root.pomodoroLapDuration = (newTime - seconds) * 60 + seconds * 100;
+                                            // applies to whichever phase is showing
+                                            let total = (newTime - seconds) * 60 + seconds * 100;
+                                            if (root.pomodoroLongBreak)
+                                                root.longBreakTime = total;
+                                            else if (root.pomodoroBreak)
+                                                root.breakTime = total;
+                                            else
+                                                root.focusTime = total;
+                                            root.pomodoroSecondsLeft = total;
+                                            root.pomodoroLapDuration = total;
                                         }
                                     }
                                 }
@@ -430,6 +572,55 @@ Rectangle {
                                 font.pixelSize: 14
                                 color: root.colSubtext
                             }
+
+                            // one dot per focus session in the current set
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.topMargin: 8
+                                spacing: 6
+
+                                Repeater {
+                                    model: root.cyclesBeforeLongBreak
+
+                                    Rectangle {
+                                        required property int index
+                                        readonly property bool filled: root.pomodoroLongBreak || index < root.pomodoroCycle % root.cyclesBeforeLongBreak
+
+                                        width: 6
+                                        height: 6
+                                        radius: 3
+                                        color: filled ? ringColor.color : root.colLayer2
+
+                                        Behavior on color {
+                                            ColorAnimation { duration: 300 }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // skip to the next phase (sits where the old cycle badge was)
+                        Button {
+                            id: skipBtn
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            implicitHeight: 32
+                            implicitWidth: 32
+                            hoverEnabled: true
+                            contentItem: Text {
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                text: "\uf051"
+                                color: skipBtn.hovered ? root.colOnSurface : root.colSubtext
+                                font.pixelSize: 12
+                            }
+                            background: Rectangle {
+                                radius: 16
+                                color: skipBtn.down ? Qt.lighter(root.colLayer2, 1.3) : root.colLayer2
+                                border.width: skipBtn.hovered ? 1 : 0
+                                border.color: ringColor.color
+                            }
+                            onClicked: root.nextPhase()
                         }
 
                         // Rectangle {
@@ -462,12 +653,12 @@ Rectangle {
                             contentItem: Text {
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
-                                text: root.pomodoroRunning ? "Pause" : (root.pomodoroSecondsLeft === root.focusTime) ? "Start" : "Resume"
-                                color: root.pomodoroRunning ? root.colOnSecondaryContainer : root.colOnPrimary
+                                text: root.pomodoroRunning ? "Pause" : (root.pomodoroSecondsLeft === root.pomodoroLapDuration) ? "Start" : "Resume"
+                                color: root.pomodoroRunning ? root.colOnSecondaryContainer : root.onPhaseColor
                                 font.pixelSize: 16
                             }
                             background: Rectangle {
-                                color: parent.down ? Qt.darker(root.pomodoroRunning ? root.colSecondaryContainer : root.colPrimary, 1.2) : (root.pomodoroRunning ? root.colSecondaryContainer : root.colPrimary)
+                                color: parent.down ? Qt.darker(root.pomodoroRunning ? root.colSecondaryContainer : ringColor.color, 1.2) : (root.pomodoroRunning ? root.colSecondaryContainer : ringColor.color)
                                 radius: 8
                             }
                             onClicked: root.pomodoroRunning = !root.pomodoroRunning
@@ -476,7 +667,7 @@ Rectangle {
                         Button {
                             implicitHeight: 35
                             implicitWidth: 90
-                            enabled: (root.pomodoroSecondsLeft < root.pomodoroLapDuration) || root.pomodoroBreak // root.pomodoroCycle > 0
+                            enabled: (root.pomodoroSecondsLeft < root.pomodoroLapDuration) || root.pomodoroBreak || root.pomodoroLongBreak || root.pomodoroCycle > 0
                             contentItem: Text {
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
@@ -490,11 +681,9 @@ Rectangle {
                                 radius: 8
                                 opacity: parent.enabled ? 1.0 : 0.5
                             }
-                            onClicked: {
-                                root.pomodoroRunning = false;
-                                root.pomodoroSecondsLeft = root.pomodoroLapDuration;
-                            }
+                            onClicked: root.resetPomodoro()
                         }
+
                     }
                 }
             }
@@ -560,39 +749,44 @@ Rectangle {
             Item {
                 id: stopwatchTab
 
-                Item {
+                ColumnLayout {
                     anchors {
                         fill: parent
                         topMargin: 8
                         leftMargin: 16
                         rightMargin: 16
+                        bottomMargin: 12
+                    }
+                    spacing: 20
+
+                    // keeps time + buttons centred until there are laps, then shifts them up
+                    Item {
+                        Layout.fillHeight: true
+                        Layout.maximumHeight: lapsModel.count > 0 ? 24 : Number.POSITIVE_INFINITY
                     }
 
-                    RowLayout {
+                    Row {
                         id: elapsedIndicator
-                        anchors.centerIn: parent
-                        spacing: 0
+                        Layout.alignment: Qt.AlignHCenter
 
                         Text {
+                            id: stopwatchMain
                             font.pixelSize: 40
                             color: root.colOnSurface
-                            text: {
-                                let totalSeconds = Math.floor(root.stopwatchTime) / 100;
-                                let minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
-                                let seconds = Math.floor(totalSeconds % 60).toString().padStart(2, '0');
-                                return `${minutes}:${seconds}`;
-                            }
+                            text: root.formatMs(root.stopwatchTime, false)
+                        }
+
+                        Text {
+                            anchors.baseline: stopwatchMain.baseline
+                            font.pixelSize: 22
+                            color: root.colSubtext
+                            text: "." + Math.floor(root.stopwatchTime / 10 % 100).toString().padStart(2, '0')
                         }
                     }
 
                     RowLayout {
                         id: controlButtons
-
-                        anchors {
-                            horizontalCenter: parent.horizontalCenter
-                            bottom: elapsedIndicator.bottom
-                            bottomMargin: -40
-                        }
+                        Layout.alignment: Qt.AlignHCenter
                         spacing: 10
 
                         Button {
@@ -612,6 +806,7 @@ Rectangle {
                             onClicked: root.stopwatchRunning = !root.stopwatchRunning
                         }
 
+                        // "Lap" while running, "Reset" while paused
                         Button {
                             implicitHeight: 35
                             implicitWidth: 90
@@ -621,7 +816,7 @@ Rectangle {
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                                 font.pixelSize: 16
-                                text: "Reset"
+                                text: root.stopwatchRunning ? "Lap" : "Reset"
                                 color: root.colOnErrorContainer
                                 opacity: parent.enabled ? 1.0 : 0.5
                             }
@@ -630,10 +825,94 @@ Rectangle {
                                 color: parent.down ? Qt.darker(root.colErrorContainer, 1.2) : root.colErrorContainer
                                 opacity: parent.enabled ? 1.0 : 0.5
                             }
-                            onClicked: {
-                                root.stopwatchRunning = false;
-                                root.stopwatchTime = 0;
+                            onClicked: root.stopwatchRunning ? root.lap() : root.resetStopwatch()
+                        }
+                    }
+
+                    ListView {
+                        id: lapsView
+
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 2
+                        model: lapsModel
+
+                        // highlight fastest/slowest once there are enough laps to compare
+                        property real fastest: {
+                            let m = Infinity;
+                            for (let i = 0; i < lapsModel.count; i++)
+                                m = Math.min(m, lapsModel.get(i).split);
+                            return m;
+                        }
+                        property real slowest: {
+                            let m = 0;
+                            for (let i = 0; i < lapsModel.count; i++)
+                                m = Math.max(m, lapsModel.get(i).split);
+                            return m;
+                        }
+
+                        add: Transition {
+                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 }
+                        }
+                        displaced: Transition {
+                            NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+                        }
+
+                        delegate: Item {
+                            id: lapRow
+                            required property int number
+                            required property real split
+                            required property real total
+                            required property int index
+
+                            readonly property bool compare: lapsModel.count >= 3
+                            readonly property color splitColor: compare && split === lapsView.fastest ? root.colBreak : compare && split === lapsView.slowest ? "#f38ba8" : root.colOnSurface
+
+                            width: ListView.view.width
+                            height: 30
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+
+                                Text {
+                                    text: "Lap " + lapRow.number
+                                    font.pixelSize: 14
+                                    color: root.colSubtext
+                                    Layout.fillWidth: true
+                                }
+                                Text {
+                                    text: root.formatMs(lapRow.split, true)
+                                    font.pixelSize: 14
+                                    font.family: "monospace"
+                                    color: lapRow.splitColor
+                                    Layout.preferredWidth: 100
+                                    horizontalAlignment: Text.AlignRight
+                                }
+                                Text {
+                                    text: root.formatMs(lapRow.total, true)
+                                    font.pixelSize: 14
+                                    font.family: "monospace"
+                                    color: root.colSubtext
+                                    Layout.preferredWidth: 100
+                                    horizontalAlignment: Text.AlignRight
+                                }
                             }
+
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 1
+                                color: root.colLayer2
+                                visible: lapRow.index < lapsModel.count - 1
+                            }
+                        }
+
+                        ScrollBar.vertical: ScrollBar {
+                            policy: ScrollBar.AsNeeded
                         }
                     }
                 }
