@@ -104,6 +104,9 @@ ShellRoot {
 
             anchors.fill: parent
 
+            // Escape closes the sidebar (children only accept it while a dialog/edit is open)
+            Keys.onEscapePressed: sidebarRight.isVisible = false
+
             opacity: sidebarRight.isVisible ? 1.0 : 0.0
 
             Behavior on opacity {
@@ -132,18 +135,21 @@ ShellRoot {
                 spacing: 10
 
                 TopGroup {
+                    transform: SlideIn { shown: sidebarRight.isVisible; delay: 0 }
                     Layout.alignment: Qt.AlignTop
                     Layout.fillHeight: true
                     Layout.fillWidth: true
                 }
 
                 CenterGroup {
+                    transform: SlideIn { shown: sidebarRight.isVisible; delay: 40 }
                     Layout.alignment: Qt.AlignCenter
                     Layout.fillHeight: true
                     Layout.fillWidth: true
                 }
 
                 BottomGroup {
+                    transform: SlideIn { shown: sidebarRight.isVisible; delay: 80 }
                     Layout.alignment: Qt.AlignBottom
                     Layout.fillHeight: true
                     Layout.fillWidth: true
