@@ -1,2 +1,3 @@
 countdown/*.txt
 scripts/calendarUtil/setup-sync.sh
+scripts/calendarUtil/vdirsyncer.config.example
