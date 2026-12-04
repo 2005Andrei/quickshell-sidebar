@@ -35,6 +35,15 @@ Rectangle {
     property string high: jsonData["high"]
     property string low: jsonData["low"]
     property string icon: jsonData["icon"]
+    property string description: jsonData["description"] ?? ""
+
+    // "-3.00" -> "-3", "-0.00" -> "0"
+    function deg(v) {
+        let n = Math.round(parseFloat(v));
+        if (isNaN(n))
+            return "--";
+        return (n === 0 ? 0 : n) + "℃";
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -90,7 +99,7 @@ Rectangle {
                                 spacing: -2
 
                                 Text {
-                                    text: root.temp + "\u2103"
+                                    text: root.deg(root.temp)
                                     font.pixelSize: 26
                                     font.weight: Font.DemiBold
                                     color: "#cdd6f4"
@@ -98,7 +107,7 @@ Rectangle {
 
                                 Text {
                                     leftPadding: -5
-                                    text: root.location
+                                    text: root.description ? root.location + "  \u00b7  " + root.description : root.location
                                     font.pixelSize: 13
                                     font.weight: Font.Light
                                     color: "#a6adc8"
@@ -117,7 +126,7 @@ Rectangle {
 
                     Text {
                         Layout.alignment: Qt.AlignRight
-                        text: "Feels like " + root.feels + "\u2103"
+                        text: "Feels like " + root.deg(root.feels)
                         font.pixelSize: 13
                         font.weight: Font.Medium
                         color: "#a6adc8"
@@ -135,7 +144,7 @@ Rectangle {
                                 color: "#89b4fa"
                             }
                             Text {
-                                text: root.low + "\u2103"
+                                text: root.deg(root.low)
                                 font.pixelSize: 13
                                 font.weight: Font.Medium
                                 color: "#cdd6f4"
@@ -156,7 +165,7 @@ Rectangle {
                                 color: "#f38ba8"
                             }
                             Text {
-                                text: root.high + "\u2103"
+                                text: root.deg(root.high)
                                 font.pixelSize: 13
                                 font.weight: Font.Medium
                                 color: "#cdd6f4"
@@ -191,31 +200,68 @@ Rectangle {
             Item {
                 id: secondPage
 
-                property string timeLocal: "--:--:--"
-                property string timeNY: "--:--:--"
-                property string timeBangkok: "--:--:--"
-                property string timeCity: "--:--:--"
+                // Add/remove cities here; tz is any name from /usr/share/zoneinfo
+                property var zones: [
+                    { city: "New York", tz: "America/New_York" },
+                    { city: "Bangkok", tz: "Asia/Bangkok" },
+                    { city: "Frankfurt", tz: "Europe/Berlin" }
+                ]
+                property var offsets: ({}) // tz -> minutes east of UTC
+                property date now: new Date()
+                readonly property int localOffset: -now.getTimezoneOffset()
+
+                function pad(n) {
+                    return n.toString().padStart(2, '0');
+                }
+
+                function timeAt(offsetMin) {
+                    if (offsetMin === undefined)
+                        return "--:--:--";
+                    const d = new Date(now.getTime() + offsetMin * 60000);
+                    return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds());
+                }
+
+                // "-7h", "+5.5h · tomorrow"
+                function relative(offsetMin) {
+                    if (offsetMin === undefined)
+                        return "";
+                    const diff = (offsetMin - localOffset) / 60;
+                    let s = diff === 0 ? "same time" : (diff > 0 ? "+" : "−") + Math.abs(diff) + "h";
+                    const there = new Date(now.getTime() + offsetMin * 60000).getUTCDate();
+                    const here = new Date(now.getTime() + localOffset * 60000).getUTCDate();
+                    if (there !== here)
+                        s += diff > 0 ? " · tomorrow" : " · yesterday";
+                    return s;
+                }
+
+                Timer {
+                    interval: 1000
+                    running: true
+                    repeat: true
+                    onTriggered: secondPage.now = new Date()
+                }
+
+                // UTC offsets only change with DST, so ask `date` for them every 30 minutes
+                Timer {
+                    interval: 30 * 60 * 1000
+                    running: true
+                    repeat: true
+                    onTriggered: tzProcess.running = true
+                }
 
                 Process {
                     id: tzProcess
                     running: true
-                    command: [
-                        "bash",
-                        "-c",
-                        "while true; do echo \"$(date +'%H:%M:%S'),$(TZ='America/New_York' date +'%H:%M:%S'),$(TZ='Asia/Bangkok' date +'%H:%M:%S'),$(TZ='Europe/Berlin' date +'%H:%M:%S')\"; sleep 1; done"
-                    ]
+                    command: ["bash", "-c", "for z in \"$@\"; do echo \"$z $(TZ=$z date +%z)\"; done", "tz"].concat(secondPage.zones.map(z => z.tz))
 
                     stdout: SplitParser {
                         onRead: data => {
-                            let line = data.trim()
-                            let times = line.split(",")
-
-                            if (times.length === 4) {
-                                secondPage.timeLocal = times[0]
-                                secondPage.timeNY = times[1]
-                                secondPage.timeBangkok = times[2]
-                                secondPage.timeCity = times[3]
-                            }
+                            const m = data.trim().match(/^(\S+) ([+-])(\d\d)(\d\d)$/);
+                            if (!m)
+                                return;
+                            let o = Object.assign({}, secondPage.offsets);
+                            o[m[1]] = (m[2] === "-" ? -1 : 1) * (parseInt(m[3]) * 60 + parseInt(m[4]));
+                            secondPage.offsets = o;
                         }
                     }
                 }
@@ -235,7 +281,7 @@ Rectangle {
                             spacing: 8
 
                             Text {
-                                text: "\uf017" 
+                                text: "" 
                                 font.pixelSize: 13
                                 color: "#89b4fa" 
                             }
@@ -251,23 +297,21 @@ Rectangle {
 
                         ClockRow {
                             city: "Local"
-                            time: secondPage.timeLocal
-                            showDivider: true
+                            time: secondPage.timeAt(secondPage.localOffset)
+                            showDivider: secondPage.zones.length > 0
                         }
-                        ClockRow {
-                            city: "New York"
-                            time: secondPage.timeNY
-                            showDivider: true
-                        }
-                        ClockRow {
-                            city: "Bangkok"
-                            time: secondPage.timeBangkok
-                            showDivider: true
-                        }
-                        ClockRow {
-                            city: "Frankfurt"
-                            time: secondPage.timeCity
-                            showDivider: false
+
+                        Repeater {
+                            model: secondPage.zones
+
+                            ClockRow {
+                                required property var modelData
+                                required property int index
+                                city: modelData.city
+                                time: secondPage.timeAt(secondPage.offsets[modelData.tz])
+                                note: secondPage.relative(secondPage.offsets[modelData.tz])
+                                showDivider: index < secondPage.zones.length - 1
+                            }
                         }
                     }
                 }
@@ -276,6 +320,7 @@ Rectangle {
                     id: row
                     property string city: ""
                     property string time: "--:--:--"
+                    property string note: ""
                     property bool showDivider: true
 
                     Layout.fillWidth: true
@@ -290,7 +335,18 @@ Rectangle {
                             font.pixelSize: 14
                             font.weight: Font.Medium
                             color: "#cdd6f4"
-                            Layout.fillWidth: true 
+                        }
+
+                        Text {
+                            text: row.note
+                            visible: row.note !== ""
+                            font.pixelSize: 11
+                            color: "#6c7086"
+                            Layout.leftMargin: 4
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
                         }
 
                         Text {
@@ -320,13 +376,42 @@ Rectangle {
             
 
 
-        PageIndicator {
+        // page dots: pill-shaped, click one to jump to that page
+        Row {
             id: indicator
-
-            count: time.count
-            currentIndex: time.currentIndex
+            spacing: 6
 
             Layout.alignment: Qt.AlignHCenter
+            Layout.bottomMargin: 10
+
+            Repeater {
+                model: time.count
+
+                delegate: Rectangle {
+                    id: dot
+                    required property int index
+                    readonly property bool active: index === time.currentIndex
+
+                    width: active ? 16 : 6
+                    height: 6
+                    radius: 3
+                    color: active ? "#5d5fef" : "#45475a"
+
+                    Behavior on width {
+                        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on color {
+                        ColorAnimation { duration: 220 }
+                    }
+
+                    TapHandler {
+                        onTapped: time.currentIndex = dot.index
+                    }
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                }
+            }
         }
     }
 }
