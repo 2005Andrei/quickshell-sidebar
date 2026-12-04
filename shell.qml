@@ -82,6 +82,8 @@ ShellRoot {
         color: "transparent"
         property bool isVisible: false
         visible: isVisible || animation.running
+        // pick up anything synced (vdirsyncer) or added elsewhere since last time
+        onIsVisibleChanged: if (isVisible) bottomGroup.refreshCalendar()
 
         anchors {
             top: true
@@ -150,6 +152,7 @@ ShellRoot {
                 }
 
                 BottomGroup {
+                    id: bottomGroup
                     transform: SlideIn { shown: sidebarRight.isVisible; delay: 80 }
                     onTaskToggled: (uid, completed) => centerGroup.setTaskDone(uid, completed)
                     Layout.alignment: Qt.AlignBottom

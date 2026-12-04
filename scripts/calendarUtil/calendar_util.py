@@ -39,8 +39,10 @@ ERRANDS_FILE = HOME / ".local/share/errands/data.json"
 # lists whose tasks are shown on the calendar as "today / this week / this month"
 PERIOD_LISTS = {"day": "day", "daily": "day", "week": "week", "weekly": "week", "month": "month", "monthly": "month"}
 
-# used when a calendar has no colour of its own (catppuccin, matches the sidebar)
-PALETTE = ["#5d5fef", "#cba6f7", "#89b4fa", "#fab387", "#f38ba8", "#94e2d5", "#f9e2af"]
+# used when a calendar has no colour of its own (catppuccin, matches the sidebar).
+# Skips mauve and blue: the calendar uses those for reminders and tasks.
+# To pick one yourself, add `color = #rrggbb` under the calendar in khal's config.
+PALETTE = ["#5d5fef", "#fab387", "#94e2d5", "#f38ba8", "#f9e2af", "#eba0ac"]
 
 
 def local_tz():

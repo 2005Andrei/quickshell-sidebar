@@ -57,6 +57,11 @@ Rectangle {
     // a task was ticked in the calendar; shell.qml forwards this to the tasks card
     signal taskToggled(string uid, bool completed)
 
+    // shell.qml calls this whenever the sidebar opens
+    function refreshCalendar() {
+        calendarView.refresh();
+    }
+
     onPomodoroRunningChanged: {
         if (pomodoroRunning)
             pomodoroEndsAt = Date.now() + pomodoroSecondsLeft * 1000;
