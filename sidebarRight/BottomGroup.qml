@@ -54,6 +54,9 @@ Rectangle {
     property bool stopwatchRunning: false
     property bool showTimeDialog: false
 
+    // a task was ticked in the calendar; shell.qml forwards this to the tasks card
+    signal taskToggled(string uid, bool completed)
+
     onPomodoroRunningChanged: {
         if (pomodoroRunning)
             pomodoroEndsAt = Date.now() + pomodoroSecondsLeft * 1000;
@@ -154,26 +157,26 @@ Rectangle {
 
     // keybindings
     Keys.onPressed: event => {
+        const tab = swipeView.currentIndex;
         if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.NoModifier) {
-            if (event.key === Qt.Key_PageDown) {
-                tabBar.currentIndex = (tabBar.currentIndex + 1) % 2;
-            } else if (event.key === Qt.Key_PageUp) {
-                tabBar.currentIndex = (tabBar.currentIndex - 1 + 2) % 2;
-            }
+            const n = swipeView.count;
+            swipeView.currentIndex = (tab + (event.key === Qt.Key_PageDown ? 1 : n - 1)) % n;
             event.accepted = true;
+        } else if (tab === 0) {
+            event.accepted = calendarView.handleKey(event);
         } else if (event.key === Qt.Key_Space || event.key === Qt.Key_S) {
-            if (tabBar.currentIndex === 0)
+            if (tab === 1)
                 root.pomodoroRunning = !root.pomodoroRunning;
             else
                 root.stopwatchRunning = !root.stopwatchRunning;
             event.accepted = true;
         } else if (event.key === Qt.Key_R) {
-            if (tabBar.currentIndex === 0)
+            if (tab === 1)
                 root.resetPomodoro();
             else
                 root.resetStopwatch();
             event.accepted = true;
-        } else if (event.key === Qt.Key_L && tabBar.currentIndex === 1) {
+        } else if (event.key === Qt.Key_L && tab === 2) {
             root.lap();
             event.accepted = true;
         } else if (event.key === Qt.Key_Escape) {
@@ -198,185 +201,41 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
-        Item {
+        PillTabBar {
+            id: tabBar
             Layout.fillWidth: true
-            Layout.bottomMargin: 25
+            Layout.preferredHeight: 30
             Layout.topMargin: 5
             Layout.leftMargin: 5
             Layout.rightMargin: 5
-
-            TabBar {
-                id: tabBar
-                anchors.fill: parent
-                currentIndex: swipeView.currentIndex
-                background: Rectangle {
-                    topLeftRadius: 15
-                }
-
-                TabButton {
-                    id: tabBtn1
-                    implicitHeight: 30
-                    text: "Pomodoro"
-
-                    contentItem: Text {
-                        text: tabBtn1.text
-                        color: tabBar.currentIndex === 0 ? root.btnTextColor : root.btnTextUnselectedColor
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: 16
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: 100
-                            }
-                        }
-                    }
-
-                    background: Rectangle {
-                        radius: 15
-                        color: "transparent" // tabBar.currentIndex === 0 ? "transparent" : "black"
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: 150
-                            }
-                        }
-                    }
-                }
-
-                TabButton {
-                    id: tabBtn2
-                    text: "Stopwatch"
-                    implicitHeight: 30
-
-                    contentItem: Text {
-                        text: tabBtn2.text
-                        color: tabBar.currentIndex === 1 ? root.btnTextColor : root.btnTextUnselectedColor
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: 16
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: 150
-                            }
-                        }
-                    }
-
-                    background: Rectangle {
-                        radius: 15
-                        color: "transparent" // tabBar.currentIndex === 1 ? "transparent" : "black"
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: 150
-                            }
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                id: movingBg
-                radius: 15
-                color: root.btnSelected
-                z: -1
-                width: tabBtn1.width
-                height: tabBtn1.height
-                y: 0
-
-                states: [
-                    State {
-                        name: "tab0"
-                        when: tabBar.currentIndex === 0
-                        PropertyChanges {
-                            target: movingBg
-                            x: tabBtn1.x
-                            width: tabBtn1.width
-                        }
-                    },
-                    State {
-                        name: "tab1"
-                        when: tabBar.currentIndex === 1
-                        PropertyChanges {
-                            target: movingBg
-                            x: tabBtn2.x
-                            width: tabBtn2.width
-                        }
-                    }
-                ]
-
-                transitions: [
-                    Transition {
-                        from: "tab0"
-                        to: "tab1"
-                        SequentialAnimation {
-                            NumberAnimation {
-                                target: movingBg
-                                property: "width"
-                                to: (tabBtn2.x - tabBtn1.x) + tabBtn2.width
-                                duration: 150
-                                easing.type: Easing.OutQuad
-                            }
-
-                            ParallelAnimation {
-                                NumberAnimation {
-                                    target: movingBg
-                                    property: "x"
-                                    to: tabBtn2.x
-                                    duration: 200
-                                    easing.type: Easing.OutBack
-                                }
-                                NumberAnimation {
-                                    target: movingBg
-                                    property: "width"
-                                    to: tabBtn2.width
-                                    duration: 200
-                                    easing.type: Easing.OutBack
-                                }
-                            }
-                        }
-                    },
-                    Transition {
-                        from: "tab1"
-                        to: "tab0"
-                        SequentialAnimation {
-                            ParallelAnimation {
-                                NumberAnimation {
-                                    target: movingBg
-                                    property: "x"
-                                    to: tabBtn1.x
-                                    duration: 150
-                                    easing.type: Easing.OutQuad
-                                }
-                                NumberAnimation {
-                                    target: movingBg
-                                    property: "width"
-                                    to: (tabBtn2.x - tabBtn1.x) + tabBtn2.width
-                                    duration: 150
-                                    easing.type: Easing.OutQuad
-                                }
-                            }
-                            NumberAnimation {
-                                target: movingBg
-                                property: "width"
-                                to: tabBtn1.width
-                                duration: 200
-                                easing.type: Easing.OutBack
-                            }
-                        }
-                    }
-                ]
-            }
+            tabs: ["Calendar", "Pomodoro", "Stopwatch"]
+            currentIndex: swipeView.currentIndex
+            accent: root.btnSelected
+            textColor: root.btnTextColor
+            unselectedColor: root.btnTextUnselectedColor
+            onTabClicked: index => swipeView.currentIndex = index
         }
 
         SwipeView {
             id: swipeView
-            Layout.topMargin: 10
+            Layout.topMargin: 5
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            currentIndex: tabBar.currentIndex
+            currentIndex: 0
+
+            // ==========================================
+            // calendar
+            // ==========================================
+            CalendarView {
+                id: calendarView
+                colOnSurface: root.colOnSurface
+                colSubtext: root.colSubtext
+                colLayer2: root.colLayer2
+                colPrimary: root.colPrimary
+                colReminder: root.colBreak
+                onTaskToggled: (uid, completed) => root.taskToggled(uid, completed)
+            }
 
             // ==========================================
             // pomodoro

@@ -79,6 +79,17 @@ Rectangle {
         loadTasks();
     }
 
+    // called when a task is completed elsewhere (calendar); sync-tasks already ran there
+    function setTaskDone(uid, done) {
+        for (let i = 0; i < todoModel.count; i++) {
+            if (todoModel.get(i).uid === uid) {
+                todoModel.setProperty(i, "done", done);
+                break;
+            }
+        }
+        updateCounts();
+    }
+
     function updateCounts() {
         let u = 0;
         let d = 0;

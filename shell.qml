@@ -142,6 +142,7 @@ ShellRoot {
                 }
 
                 CenterGroup {
+                    id: centerGroup
                     transform: SlideIn { shown: sidebarRight.isVisible; delay: 40 }
                     Layout.alignment: Qt.AlignCenter
                     Layout.fillHeight: true
@@ -150,6 +151,7 @@ ShellRoot {
 
                 BottomGroup {
                     transform: SlideIn { shown: sidebarRight.isVisible; delay: 80 }
+                    onTaskToggled: (uid, completed) => centerGroup.setTaskDone(uid, completed)
                     Layout.alignment: Qt.AlignBottom
                     Layout.fillHeight: true
                     Layout.fillWidth: true
