@@ -34,22 +34,18 @@ Rectangle {
     property color btnTextColor: "white"
     property color btnTextUnselectedColor: "#8f90a6"
 
+    // two modes only; each keeps the length you last typed for it
     property int focusTime: 1500
     property int breakTime: 300
-    property int longBreakTime: 900
-    property int cyclesBeforeLongBreak: 4
     property int pomodoroSecondsLeft: 1500
     property int pomodoroLapDuration: 1500
     property bool pomodoroRunning: false
     property bool pomodoroBreak: false
-    property bool pomodoroLongBreak: false
-    property int pomodoroCycle: 0 // focus sessions finished in the current set
     property real pomodoroEndsAt: 0 // ms timestamp, only meaningful while running
 
-    readonly property color colBreak: "#a6e3a1"
-    readonly property color colLongBreak: "#89dceb"
-    readonly property color phaseColor: pomodoroLongBreak ? colLongBreak : pomodoroBreak ? colBreak : colPrimary
-    readonly property color onPhaseColor: (pomodoroBreak || pomodoroLongBreak) ? "#11111b" : colOnPrimary
+    readonly property color colBreak: "#cba6f7" // catppuccin mauve, sits next to the indigo accent
+    readonly property color phaseColor: pomodoroBreak ? colBreak : colPrimary
+    readonly property color onPhaseColor: pomodoroBreak ? "#11111b" : colOnPrimary
 
     // stopwatch keeps wall-clock time so it doesn't drift like a 10ms Timer counter would
     property real stopwatchTime: 0 // elapsed ms
@@ -72,39 +68,16 @@ Rectangle {
         }
     }
 
-    function phaseDuration() {
-        return pomodoroLongBreak ? longBreakTime : pomodoroBreak ? breakTime : focusTime;
-    }
-
-    function enterPhase(isBreak, isLong) {
-        pomodoroBreak = isBreak && !isLong;
-        pomodoroLongBreak = isLong;
-        pomodoroLapDuration = phaseDuration();
+    function setMode(isBreak) {
+        pomodoroRunning = false;
+        pomodoroBreak = isBreak;
+        pomodoroLapDuration = isBreak ? breakTime : focusTime;
         pomodoroSecondsLeft = pomodoroLapDuration;
     }
 
-    // called when a phase ends (or is skipped): focus -> break -> focus ..., long break every N focus sessions
-    function nextPhase() {
-        pomodoroRunning = false;
-        if (!pomodoroBreak && !pomodoroLongBreak) {
-            pomodoroCycle++;
-            enterPhase(true, pomodoroCycle % cyclesBeforeLongBreak === 0);
-        } else {
-            if (pomodoroLongBreak)
-                pomodoroCycle = 0;
-            enterPhase(false, false);
-        }
-    }
-
-    // first press rewinds the current phase, a second press resets the whole session
     function resetPomodoro() {
         pomodoroRunning = false;
-        if (pomodoroSecondsLeft < pomodoroLapDuration) {
-            pomodoroSecondsLeft = pomodoroLapDuration;
-        } else {
-            pomodoroCycle = 0;
-            enterPhase(false, false);
-        }
+        pomodoroSecondsLeft = pomodoroLapDuration;
     }
 
     function resetStopwatch() {
@@ -163,13 +136,10 @@ Rectangle {
         onTriggered: {
             root.pomodoroSecondsLeft = Math.max(0, Math.ceil((root.pomodoroEndsAt - Date.now()) / 1000));
             if (root.pomodoroSecondsLeft === 0) {
-                const wasFocus = !root.pomodoroBreak && !root.pomodoroLongBreak;
+                const wasBreak = root.pomodoroBreak;
                 endSound.playSound();
-                root.nextPhase();
-                if (wasFocus)
-                    notifier.send(root.pomodoroLongBreak ? "Time for a long break" : "Time for a break", "Focus session " + root.pomodoroCycle + " done.");
-                else
-                    notifier.send("Break's over", "Back to focus.");
+                notifier.send(wasBreak ? "Break's over" : "Focus session done", wasBreak ? "Back to focus." : "Time for a break.");
+                root.setMode(!wasBreak); // ready, not started
             }
         }
     }
@@ -551,11 +521,9 @@ Rectangle {
                                         let intTime = parseInt(text);
                                         let seconds = newTime - intTime;
                                         if (!isNaN(newTime)) {
-                                            // applies to whichever phase is showing
+                                            // applies to whichever mode is showing
                                             let total = (newTime - seconds) * 60 + seconds * 100;
-                                            if (root.pomodoroLongBreak)
-                                                root.longBreakTime = total;
-                                            else if (root.pomodoroBreak)
+                                            if (root.pomodoroBreak)
                                                 root.breakTime = total;
                                             else
                                                 root.focusTime = total;
@@ -566,61 +534,75 @@ Rectangle {
                                 }
                             }
 
-                            Text {
+                            // Focus / Break switch
+                            Item {
+                                id: modeSwitch
                                 Layout.alignment: Qt.AlignHCenter
-                                text: root.pomodoroLongBreak ? "Long break" : root.pomodoroBreak ? "Break" : "Focus"
-                                font.pixelSize: 14
-                                color: root.colSubtext
-                            }
+                                Layout.topMargin: 6
+                                implicitWidth: 112
+                                implicitHeight: 24
 
-                            // one dot per focus session in the current set
-                            Row {
-                                Layout.alignment: Qt.AlignHCenter
-                                Layout.topMargin: 8
-                                spacing: 6
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: height / 2
+                                    color: root.colLayer2
+                                    opacity: 0.6
+                                }
 
-                                Repeater {
-                                    model: root.cyclesBeforeLongBreak
+                                Rectangle {
+                                    id: modeThumb
+                                    width: parent.width / 2
+                                    height: parent.height
+                                    radius: height / 2
+                                    x: root.pomodoroBreak ? parent.width / 2 : 0
+                                    color: Qt.alpha(ringColor.color, 0.25)
+                                    border.width: 1
+                                    border.color: Qt.alpha(ringColor.color, 0.6)
 
-                                    Rectangle {
-                                        required property int index
-                                        readonly property bool filled: root.pomodoroLongBreak || index < root.pomodoroCycle % root.cyclesBeforeLongBreak
+                                    Behavior on x {
+                                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
+                                    }
+                                }
 
-                                        width: 6
-                                        height: 6
-                                        radius: 3
-                                        color: filled ? ringColor.color : root.colLayer2
+                                Row {
+                                    anchors.fill: parent
 
-                                        Behavior on color {
-                                            ColorAnimation { duration: 300 }
+                                    Repeater {
+                                        model: ["Focus", "Break"]
+
+                                        Item {
+                                            id: modeOption
+                                            required property string modelData
+                                            required property int index
+                                            readonly property bool active: (index === 1) === root.pomodoroBreak
+
+                                            width: modeSwitch.width / 2
+                                            height: modeSwitch.height
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: modeOption.modelData
+                                                font.pixelSize: 12
+                                                font.weight: modeOption.active ? Font.DemiBold : Font.Normal
+                                                color: modeOption.active ? root.colOnSurface : root.colSubtext
+
+                                                Behavior on color {
+                                                    ColorAnimation { duration: 200 }
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    if (!modeOption.active)
+                                                        root.setMode(modeOption.index === 1);
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-
-                        // skip to the next phase (sits where the old cycle badge was)
-                        Button {
-                            id: skipBtn
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            implicitHeight: 32
-                            implicitWidth: 32
-                            hoverEnabled: true
-                            contentItem: Text {
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                text: "\uf051"
-                                color: skipBtn.hovered ? root.colOnSurface : root.colSubtext
-                                font.pixelSize: 12
-                            }
-                            background: Rectangle {
-                                radius: 16
-                                color: skipBtn.down ? Qt.lighter(root.colLayer2, 1.3) : root.colLayer2
-                                border.width: skipBtn.hovered ? 1 : 0
-                                border.color: ringColor.color
-                            }
-                            onClicked: root.nextPhase()
                         }
 
                         // Rectangle {
@@ -667,7 +649,7 @@ Rectangle {
                         Button {
                             implicitHeight: 35
                             implicitWidth: 90
-                            enabled: (root.pomodoroSecondsLeft < root.pomodoroLapDuration) || root.pomodoroBreak || root.pomodoroLongBreak || root.pomodoroCycle > 0
+                            enabled: root.pomodoroSecondsLeft < root.pomodoroLapDuration
                             contentItem: Text {
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
@@ -867,7 +849,7 @@ Rectangle {
                             required property int index
 
                             readonly property bool compare: lapsModel.count >= 3
-                            readonly property color splitColor: compare && split === lapsView.fastest ? root.colBreak : compare && split === lapsView.slowest ? "#f38ba8" : root.colOnSurface
+                            readonly property color splitColor: compare && split === lapsView.fastest ? "#89b4fa" : compare && split === lapsView.slowest ? "#f38ba8" : root.colOnSurface
 
                             width: ListView.view.width
                             height: 30
