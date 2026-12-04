@@ -16,10 +16,11 @@ Rectangle {
     // colors
     property color taskBorder: Qt.rgba(120 / 255, 130 / 255, 170 / 255, 0.25)
     // "#e0e0e0"
-    property color lsTaskBg: Qt.rgba(10, 23, 15, 0.1)
+    property color lsTaskBg: Qt.rgba(1, 1, 1, 0.08)
+    property color lsTaskBgHover: Qt.rgba(1, 1, 1, 0.12)
     //  Qt.rgba(30 / 255, 34 / 255, 48 / 255, 0.22)
     property color ndtaskColor: "white"
-    property color dtaskColor: "white"
+    property color dtaskColor: "#8f90a6"
     // button colors
     property color taskbtnColor: "black"
     property color btnColor: "white"
@@ -29,6 +30,7 @@ Rectangle {
     property color btnTextColor: "white"
     property color btnTextUnselectedColor: "#8f90a6"
     property color secondaryTextColor: "#757575"
+    property color dangerColor: "#f38ba8"
     property color modalColor: "#1c1c28"
     property color modalBorderColor: Qt.rgba(255, 255, 255, 0.08)
     property color modalTextColor: "white"
@@ -208,12 +210,34 @@ Rectangle {
         id: taskDelegate
 
         Item {
+            id: taskItem
+
             readonly property bool isDoneTab: ListView.view && ListView.view.objectName === "doneList"
             readonly property bool showItem: isDoneTab ? model.done : !model.done
 
             width: ListView.view ? ListView.view.width : 0
-            visible: showItem
+            // collapse (after a short pause so the checkbox fill is visible) instead of popping out
             implicitHeight: showItem ? contentCard.implicitHeight + 10 : 0
+            opacity: showItem ? 1 : 0
+            visible: opacity > 0
+            clip: true
+
+            Behavior on implicitHeight {
+                SequentialAnimation {
+                    PauseAnimation { duration: taskItem.showItem ? 0 : 180 }
+                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                }
+            }
+            Behavior on opacity {
+                SequentialAnimation {
+                    PauseAnimation { duration: taskItem.showItem ? 0 : 180 }
+                    NumberAnimation { duration: 200 }
+                }
+            }
+
+            HoverHandler {
+                id: cardHover
+            }
 
             Rectangle {
                 id: contentCard
@@ -222,122 +246,155 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.topMargin: 5
-                implicitHeight: rowLayout.implicitHeight + 20
-                color: root.lsTaskBg
-                radius: 6
-                border.color: root.taskBorder
+                implicitHeight: Math.max(rowLayout.implicitHeight, 26) + 20
+                color: cardHover.hovered ? root.lsTaskBgHover : root.lsTaskBg
+                radius: 10
+                border.color: cardHover.hovered ? Qt.alpha(root.btnSelected, 0.5) : root.taskBorder
+
+                Behavior on color {
+                    ColorAnimation { duration: 120 }
+                }
+                Behavior on border.color {
+                    ColorAnimation { duration: 120 }
+                }
 
                 RowLayout {
                     id: rowLayout
 
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 10
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 8
+                    anchors.topMargin: 10
+                    anchors.bottomMargin: 10
+                    spacing: 12
+
+                    // checkbox: toggles done/undone (sync-tasks --complete toggles)
+                    Rectangle {
+                        id: check
+
+                        Layout.alignment: Qt.AlignVCenter
+                        implicitWidth: 22
+                        implicitHeight: 22
+                        radius: 11
+                        color: model.done ? root.btnSelected : (checkArea.containsMouse ? Qt.alpha(root.btnSelected, 0.2) : "transparent")
+                        border.width: 2
+                        border.color: model.done || checkArea.containsMouse ? root.btnSelected : root.btnTextUnselectedColor
+                        scale: checkArea.pressed ? 0.85 : 1
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: ""
+                            font.pixelSize: 11
+                            color: "white"
+                            opacity: model.done ? 1 : 0
+                            scale: model.done ? 1 : 0.4
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 150 }
+                            }
+                            Behavior on scale {
+                                NumberAnimation { duration: 200; easing.type: Easing.OutBack }
+                            }
+                        }
+
+                        MouseArea {
+                            id: checkArea
+
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                var target_uid = model.uid;
+                                todoModel.setProperty(index, "done", !model.done);
+                                root.updateCounts();
+                                editTask.completeTask(target_uid);
+                            }
+                        }
+
+                        Behavior on color {
+                            ColorAnimation { duration: 150 }
+                        }
+                        Behavior on border.color {
+                            ColorAnimation { duration: 150 }
+                        }
+                        Behavior on scale {
+                            NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
+                        }
+                    }
 
                     Label {
                         text: model.description
                         Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
                         wrapMode: Text.Wrap
                         font.pixelSize: 15
                         font.strikeout: model.done
                         color: model.done ? root.dtaskColor : root.ndtaskColor
                     }
 
-                    Button {
-                        id: doneBtn
+                    // delete: fades in on hover
+                    Rectangle {
+                        id: deleteBtn
 
-                        text: model.done ? "Undo" : "Done"
-                        implicitHeight: 32
-                        scale: doneBtn.pressed ? 1.07 : 1
-                        onClicked: {
-                            // here, done btn
-                            var target_uid = model.uid;
-                            todoModel.setProperty(index, "done", !model.done);
-                            root.updateCounts();
-                            editTask.completeTask(target_uid);
-                        }
+                        Layout.alignment: Qt.AlignVCenter
+                        implicitWidth: 28
+                        implicitHeight: 28
+                        radius: 8
+                        color: deleteArea.containsMouse ? Qt.alpha(root.dangerColor, 0.15) : "transparent"
+                        opacity: cardHover.hovered ? 1 : 0
 
-                        background: Rectangle {
-                            radius: 10
-                            implicitHeight: parent.height
-                            implicitWidth: 80
-                            color: {
-                                if (doneBtn.pressed)
-                                    return root.btnPressed;
-                                else if (doneBtn.hovered)
-                                    return root.btnColorHover;
-                                else
-                                    return root.btnColor;
-                            }
+                        Text {
+                            anchors.centerIn: parent
+                            text: ""
+                            font.pixelSize: 14
+                            color: deleteArea.containsMouse ? root.dangerColor : root.btnTextUnselectedColor
 
                             Behavior on color {
-                                ColorAnimation {
-                                    duration: 100
-                                }
-
+                                ColorAnimation { duration: 120 }
                             }
-
                         }
 
-                        contentItem: Text {
-                            text: doneBtn.text
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                            color: root.taskbtnColor
+                        MouseArea {
+                            id: deleteArea
 
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: 150
-                                }
-
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                var uid = model.uid;
+                                todoModel.remove(index);
+                                root.updateCounts();
+                                editTask.deleteTask(uid);
                             }
-
                         }
 
-                        Behavior on scale {
-                            NumberAnimation {
-                                duration: 200
-                                easing.type: Easing.InOutQuad
-                            }
-
+                        Behavior on opacity {
+                            NumberAnimation { duration: 150 }
                         }
-
+                        Behavior on color {
+                            ColorAnimation { duration: 120 }
+                        }
                     }
-
-                    Button {
-                        text: "Delete"
-                        implicitHeight: 32 // Layout.prefferedHeight
-                        onClicked: {
-                            // here, the remove btn
-                            var uid = model.uid;
-                            todoModel.remove(index);
-                            root.updateCounts();
-                            editTask.deleteTask(uid);
-                        }
-
-                        contentItem: Text {
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: parent.text
-                            color: root.taskbtnColor
-                        }
-
-                        background: Rectangle {
-                            radius: 10
-                            implicitHeight: parent.height
-                            implicitWidth: 80
-                        }
-
-                    }
-
                 }
-
             }
-
         }
+    }
 
+    // fade/slide for list changes, shared by both lists
+    Transition {
+        id: listAddTransition
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 }
+        NumberAnimation { property: "x"; from: 20; to: 0; duration: 250; easing.type: Easing.OutCubic }
+    }
+    Transition {
+        id: listRemoveTransition
+        NumberAnimation { property: "opacity"; to: 0; duration: 150 }
+        NumberAnimation { property: "x"; to: 30; duration: 150; easing.type: Easing.InQuad }
+    }
+    Transition {
+        id: listDisplacedTransition
+        NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutCubic }
     }
 
     // main layout
@@ -364,20 +421,12 @@ Rectangle {
                     implicitHeight: 30
                     text: "Unfinished"
 
-                    contentItem: Text {
-                        text: tabBtn1.text
-                        color: tabBar.currentIndex === 0 ? root.btnTextColor : root.btnTextUnselectedColor
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: 16
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: 100
-                            }
-
-                        }
-
+                    contentItem: TabLabel {
+                        label: tabBtn1.text
+                        count: root.unfinishedCount
+                        selected: tabBar.currentIndex === 0
+                        textColor: root.btnTextColor
+                        unselectedColor: root.btnTextUnselectedColor
                     }
 
                     background: Rectangle {
@@ -401,20 +450,12 @@ Rectangle {
                     text: "Done"
                     implicitHeight: 30
 
-                    contentItem: Text {
-                        text: tabBtn2.text
-                        color: tabBar.currentIndex === 1 ? root.btnTextColor : root.btnTextUnselectedColor
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: 16
-
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: 100
-                            }
-
-                        }
-
+                    contentItem: TabLabel {
+                        label: tabBtn2.text
+                        count: root.doneCount
+                        selected: tabBar.currentIndex === 1
+                        textColor: root.btnTextColor
+                        unselectedColor: root.btnTextUnselectedColor
                     }
 
                     background: Rectangle {
@@ -516,6 +557,10 @@ Rectangle {
                 ListView {
                     id: unfinishedList
 
+                    add: listAddTransition
+                    remove: listRemoveTransition
+                    displaced: listDisplacedTransition
+
                     objectName: "unfinishedList"
                     anchors.fill: parent
                     clip: true
@@ -546,6 +591,10 @@ Rectangle {
 
                 ListView {
                     id: doneList
+
+                    add: listAddTransition
+                    remove: listRemoveTransition
+                    displaced: listDisplacedTransition
 
                     objectName: "doneList"
                     anchors.fill: parent
