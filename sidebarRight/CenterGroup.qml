@@ -51,12 +51,12 @@ Rectangle {
         for (let i = 0; i < root.tasks.length; i++) {
             if (root.tasks[i].list_uid == root.curr_list_uid && !root.tasks[i].deleted)
                 todoModel.append({
-                    "description": root.tasks[i].text,
-                    "list_uid": root.tasks[i].list_uid,
-                    "uid": root.tasks[i].uid,
-                    "done": root.tasks[i].completed,
-                    "deleted": root.tasks[i].deleted
-                });
+                "description": root.tasks[i].text,
+                "list_uid": root.tasks[i].list_uid,
+                "uid": root.tasks[i].uid,
+                "done": root.tasks[i].completed,
+                "deleted": root.tasks[i].deleted
+            });
 
         }
         updateCounts();
@@ -79,7 +79,6 @@ Rectangle {
         loadTasks();
     }
 
-    // called when a task is completed elsewhere (calendar); sync-tasks already ran there
     function setTaskDone(uid, done) {
         for (let i = 0; i < todoModel.count; i++) {
             if (todoModel.get(i).uid === uid) {
@@ -117,6 +116,16 @@ Rectangle {
             fileProcess.addAsyncTask();
             taskInput.text = "";
         }
+    }
+
+    function flyToDone(fromItem) {
+        const from = fromItem.mapToItem(root, fromItem.width / 2, fromItem.height / 2);
+        const to = tabBtn2.contentItem.badgePoint(root);
+        flyDot.x = from.x - flyDot.width / 2;
+        flyDot.y = from.y - flyDot.height / 2;
+        flyX.to = to.x - flyDot.width / 2;
+        flyY.to = to.y - flyDot.height / 2;
+        flyAnim.restart();
     }
 
     color: Qt.rgba(0, 0, 0, 0.7) //  Qt.rgba(103, 105, 124, 0.3)
@@ -225,13 +234,12 @@ Rectangle {
 
             readonly property bool isDoneTab: ListView.view && ListView.view.objectName === "doneList"
             readonly property bool showItem: isDoneTab ? model.done : !model.done
-
             // completion animation state
-            property bool ticked: model.done   // checkbox look; flips at the start of the animation
-            property real strike: model.done ? 1 : 0 // 0..1, strikethrough sweep
-            property real burst: 0              // 0..1, particles around the checkbox
-            property real flash: 0              // 1..0, accent glow on the card
-            property real slide: 0              // 0..1, card leaving
+            property bool ticked: model.done
+            property real strike: model.done ? 1 : 0
+            property real burst: 0
+            property real flash: 0
+            property real slide: 0
             property int slideDir: 1
             readonly property bool busy: completeAnim.running || undoAnim.running
 
@@ -253,29 +261,25 @@ Rectangle {
 
             function toggle() {
                 if (busy)
-                    return;
+                    return ;
+
                 if (model.done)
                     undoAnim.start();
                 else
                     completeAnim.start();
             }
 
-            onShowItemChanged: if (showItem) resetVisuals()
-
+            onShowItemChanged: {
+                if (showItem) {
+                    resetVisuals();
+                }
+            }
             width: ListView.view ? ListView.view.width : 0
             implicitHeight: showItem ? contentCard.implicitHeight + 10 : 0
             opacity: showItem ? 1 : 0
             visible: opacity > 0
-            clip: !showItem // only while collapsing, so the burst isn't cut off
+            clip: !showItem
 
-            Behavior on implicitHeight {
-                NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-            }
-            Behavior on opacity {
-                NumberAnimation { duration: 160 }
-            }
-
-            // tick -> pop + burst + glow, strike sweeps across, card slides off, dot flies to "Done"
             SequentialAnimation {
                 id: completeAnim
 
@@ -285,25 +289,87 @@ Rectangle {
                         taskItem.slideDir = 1;
                     }
                 }
+
                 ParallelAnimation {
                     SequentialAnimation {
-                        NumberAnimation { target: checkPop; property: "scale"; to: 1.35; duration: 110; easing.type: Easing.OutQuad }
-                        NumberAnimation { target: checkPop; property: "scale"; to: 1; duration: 320; easing.type: Easing.OutBack; easing.overshoot: 3 }
+                        NumberAnimation {
+                            target: checkPop
+                            property: "scale"
+                            to: 1.35
+                            duration: 110
+                            easing.type: Easing.OutQuad
+                        }
+
+                        NumberAnimation {
+                            target: checkPop
+                            property: "scale"
+                            to: 1
+                            duration: 320
+                            easing.type: Easing.OutBack
+                            easing.overshoot: 3
+                        }
+
                     }
-                    NumberAnimation { target: taskItem; property: "burst"; from: 0; to: 1; duration: 650; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: taskItem; property: "flash"; from: 1; to: 0; duration: 800; easing.type: Easing.OutQuad }
+
+                    NumberAnimation {
+                        target: taskItem
+                        property: "burst"
+                        from: 0
+                        to: 1
+                        duration: 650
+                        easing.type: Easing.OutCubic
+                    }
+
+                    NumberAnimation {
+                        target: taskItem
+                        property: "flash"
+                        from: 1
+                        to: 0
+                        duration: 800
+                        easing.type: Easing.OutQuad
+                    }
+
                     SequentialAnimation {
-                        PauseAnimation { duration: 90 }
-                        NumberAnimation { target: taskItem; property: "strike"; from: 0; to: 1; duration: 450; easing.type: Easing.InOutCubic }
+                        PauseAnimation {
+                            duration: 90
+                        }
+
+                        NumberAnimation {
+                            target: taskItem
+                            property: "strike"
+                            from: 0
+                            to: 1
+                            duration: 450
+                            easing.type: Easing.InOutCubic
+                        }
+
                     }
+
                 }
-                PauseAnimation { duration: 220 }
-                ScriptAction { script: root.flyToDone(check) }
-                NumberAnimation { target: taskItem; property: "slide"; from: 0; to: 1; duration: 300; easing.type: Easing.InCubic }
-                ScriptAction { script: taskItem.commit(true) }
+
+                PauseAnimation {
+                    duration: 220
+                }
+
+                ScriptAction {
+                    script: root.flyToDone(check)
+                }
+
+                NumberAnimation {
+                    target: taskItem
+                    property: "slide"
+                    from: 0
+                    to: 1
+                    duration: 300
+                    easing.type: Easing.InCubic
+                }
+
+                ScriptAction {
+                    script: taskItem.commit(true)
+                }
+
             }
 
-            // un-tick from the Done tab: strike pulls back, card slides out the other way
             SequentialAnimation {
                 id: undoAnim
 
@@ -313,10 +379,33 @@ Rectangle {
                         taskItem.slideDir = -1;
                     }
                 }
-                NumberAnimation { target: taskItem; property: "strike"; from: 1; to: 0; duration: 300; easing.type: Easing.InOutCubic }
-                PauseAnimation { duration: 120 }
-                NumberAnimation { target: taskItem; property: "slide"; from: 0; to: 1; duration: 240; easing.type: Easing.InCubic }
-                ScriptAction { script: taskItem.commit(false) }
+
+                NumberAnimation {
+                    target: taskItem
+                    property: "strike"
+                    from: 1
+                    to: 0
+                    duration: 300
+                    easing.type: Easing.InOutCubic
+                }
+
+                PauseAnimation {
+                    duration: 120
+                }
+
+                NumberAnimation {
+                    target: taskItem
+                    property: "slide"
+                    from: 0
+                    to: 1
+                    duration: 240
+                    easing.type: Easing.InCubic
+                }
+
+                ScriptAction {
+                    script: taskItem.commit(false)
+                }
+
             }
 
             HoverHandler {
@@ -335,14 +424,6 @@ Rectangle {
                 color: Qt.tint(cardHover.hovered && !taskItem.busy ? root.lsTaskBgHover : root.lsTaskBg, Qt.alpha(root.btnSelected, 0.35 * taskItem.flash))
                 border.color: taskItem.flash > 0.01 ? Qt.alpha(root.btnSelected, 0.5 + 0.5 * taskItem.flash) : cardHover.hovered ? Qt.alpha(root.btnSelected, 0.5) : root.taskBorder
                 opacity: 1 - taskItem.slide
-                transform: Translate {
-                    x: taskItem.slideDir * 70 * taskItem.slide * taskItem.slide
-                }
-
-                Behavior on color {
-                    enabled: !taskItem.busy
-                    ColorAnimation { duration: 120 }
-                }
 
                 RowLayout {
                     id: rowLayout
@@ -354,7 +435,6 @@ Rectangle {
                     anchors.bottomMargin: 10
                     spacing: 12
 
-                    // checkbox (sync-tasks --complete toggles)
                     Item {
                         id: checkPop
 
@@ -362,7 +442,6 @@ Rectangle {
                         implicitWidth: 22
                         implicitHeight: 22
 
-                        // ring + particles, drawn behind the checkbox
                         Rectangle {
                             anchors.centerIn: parent
                             width: 22 + 24 * taskItem.burst
@@ -390,6 +469,7 @@ Rectangle {
                                 color: ["#5d5fef", "#cba6f7", "#89b4fa"][index % 3]
                                 opacity: taskItem.burst > 0 && taskItem.burst < 1 ? 1 - taskItem.burst : 0
                             }
+
                         }
 
                         Rectangle {
@@ -412,14 +492,29 @@ Rectangle {
                                 rotation: taskItem.ticked ? 0 : -30
 
                                 Behavior on opacity {
-                                    NumberAnimation { duration: 150 }
+                                    NumberAnimation {
+                                        duration: 150
+                                    }
+
                                 }
+
                                 Behavior on scale {
-                                    NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2.5 }
+                                    NumberAnimation {
+                                        duration: 260
+                                        easing.type: Easing.OutBack
+                                        easing.overshoot: 2.5
+                                    }
+
                                 }
+
                                 Behavior on rotation {
-                                    NumberAnimation { duration: 260; easing.type: Easing.OutBack }
+                                    NumberAnimation {
+                                        duration: 260
+                                        easing.type: Easing.OutBack
+                                    }
+
                                 }
+
                             }
 
                             MouseArea {
@@ -433,18 +528,31 @@ Rectangle {
                             }
 
                             Behavior on color {
-                                ColorAnimation { duration: 150 }
+                                ColorAnimation {
+                                    duration: 150
+                                }
+
                             }
+
                             Behavior on border.color {
-                                ColorAnimation { duration: 150 }
+                                ColorAnimation {
+                                    duration: 150
+                                }
+
                             }
+
                             Behavior on scale {
-                                NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
+                                NumberAnimation {
+                                    duration: 120
+                                    easing.type: Easing.OutQuad
+                                }
+
                             }
+
                         }
+
                     }
 
-                    // the text, plus a struck-through, dimmed copy revealed left to right
                     Item {
                         id: labelBox
 
@@ -460,6 +568,7 @@ Rectangle {
 
                             Label {
                                 id: baseLabel
+
                                 x: -parent.x
                                 width: labelBox.width
                                 text: model.description
@@ -467,6 +576,7 @@ Rectangle {
                                 font.pixelSize: 15
                                 color: root.ndtaskColor
                             }
+
                         }
 
                         Item {
@@ -482,10 +592,11 @@ Rectangle {
                                 font.strikeout: true
                                 color: root.dtaskColor
                             }
+
                         }
+
                     }
 
-                    // delete: fades in on hover
                     Rectangle {
                         id: deleteBtn
 
@@ -503,8 +614,12 @@ Rectangle {
                             color: deleteArea.containsMouse ? root.dangerColor : root.btnTextUnselectedColor
 
                             Behavior on color {
-                                ColorAnimation { duration: 120 }
+                                ColorAnimation {
+                                    duration: 120
+                                }
+
                             }
+
                         }
 
                         MouseArea {
@@ -523,34 +638,106 @@ Rectangle {
                         }
 
                         Behavior on opacity {
-                            NumberAnimation { duration: 150 }
+                            NumberAnimation {
+                                duration: 150
+                            }
+
                         }
+
                         Behavior on color {
-                            ColorAnimation { duration: 120 }
+                            ColorAnimation {
+                                duration: 120
+                            }
+
                         }
+
                     }
+
                 }
+
+                transform: Translate {
+                    x: taskItem.slideDir * 70 * taskItem.slide * taskItem.slide
+                }
+
+                Behavior on color {
+                    enabled: !taskItem.busy
+
+                    ColorAnimation {
+                        duration: 120
+                    }
+
+                }
+
             }
+
+            Behavior on implicitHeight {
+                NumberAnimation {
+                    duration: 220
+                    easing.type: Easing.OutCubic
+                }
+
+            }
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 160
+                }
+
+            }
+
         }
+
     }
 
-    // fade/slide for list changes, shared by both lists
     Transition {
         id: listAddTransition
-        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 }
-        NumberAnimation { property: "x"; from: 20; to: 0; duration: 250; easing.type: Easing.OutCubic }
-    }
-    Transition {
-        id: listRemoveTransition
-        NumberAnimation { property: "opacity"; to: 0; duration: 150 }
-        NumberAnimation { property: "x"; to: 30; duration: 150; easing.type: Easing.InQuad }
-    }
-    Transition {
-        id: listDisplacedTransition
-        NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutCubic }
+
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: 200
+        }
+
+        NumberAnimation {
+            property: "x"
+            from: 20
+            to: 0
+            duration: 250
+            easing.type: Easing.OutCubic
+        }
+
     }
 
-    // main layout
+    Transition {
+        id: listRemoveTransition
+
+        NumberAnimation {
+            property: "opacity"
+            to: 0
+            duration: 150
+        }
+
+        NumberAnimation {
+            property: "x"
+            to: 30
+            duration: 150
+            easing.type: Easing.InQuad
+        }
+
+    }
+
+    Transition {
+        id: listDisplacedTransition
+
+        NumberAnimation {
+            property: "y"
+            duration: 220
+            easing.type: Easing.OutCubic
+        }
+
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -713,7 +900,6 @@ Rectangle {
                     add: listAddTransition
                     remove: listRemoveTransition
                     displaced: listDisplacedTransition
-
                     objectName: "unfinishedList"
                     anchors.fill: parent
                     clip: true
@@ -748,7 +934,6 @@ Rectangle {
                     add: listAddTransition
                     remove: listRemoveTransition
                     displaced: listDisplacedTransition
-
                     objectName: "doneList"
                     anchors.fill: parent
                     bottomMargin: 60
@@ -997,17 +1182,6 @@ Rectangle {
 
     }
 
-    // little dot that arcs from a ticked checkbox to the "Done" tab's badge
-    function flyToDone(fromItem) {
-        const from = fromItem.mapToItem(root, fromItem.width / 2, fromItem.height / 2);
-        const to = tabBtn2.contentItem.badgePoint(root);
-        flyDot.x = from.x - flyDot.width / 2;
-        flyDot.y = from.y - flyDot.height / 2;
-        flyX.to = to.x - flyDot.width / 2;
-        flyY.to = to.y - flyDot.height / 2;
-        flyAnim.restart();
-    }
-
     Rectangle {
         id: flyDot
 
@@ -1025,18 +1199,69 @@ Rectangle {
             id: flyAnim
 
             // x and y on different curves make the path an arc
-            NumberAnimation { id: flyX; target: flyDot; property: "x"; duration: 520; easing.type: Easing.InOutSine }
-            NumberAnimation { id: flyY; target: flyDot; property: "y"; duration: 520; easing.type: Easing.InBack; easing.overshoot: 1.2 }
-            SequentialAnimation {
-                NumberAnimation { target: flyDot; property: "opacity"; from: 0; to: 1; duration: 80 }
-                PauseAnimation { duration: 360 }
-                NumberAnimation { target: flyDot; property: "opacity"; to: 0; duration: 80 }
+            NumberAnimation {
+                id: flyX
+
+                target: flyDot
+                property: "x"
+                duration: 520
+                easing.type: Easing.InOutSine
             }
-            SequentialAnimation {
-                NumberAnimation { target: flyDot; property: "scale"; from: 0.6; to: 1.2; duration: 260; easing.type: Easing.OutQuad }
-                NumberAnimation { target: flyDot; property: "scale"; to: 0.5; duration: 260; easing.type: Easing.InQuad }
+
+            NumberAnimation {
+                id: flyY
+
+                target: flyDot
+                property: "y"
+                duration: 520
+                easing.type: Easing.InBack
+                easing.overshoot: 1.2
             }
+
+            SequentialAnimation {
+                NumberAnimation {
+                    target: flyDot
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: 80
+                }
+
+                PauseAnimation {
+                    duration: 360
+                }
+
+                NumberAnimation {
+                    target: flyDot
+                    property: "opacity"
+                    to: 0
+                    duration: 80
+                }
+
+            }
+
+            SequentialAnimation {
+                NumberAnimation {
+                    target: flyDot
+                    property: "scale"
+                    from: 0.6
+                    to: 1.2
+                    duration: 260
+                    easing.type: Easing.OutQuad
+                }
+
+                NumberAnimation {
+                    target: flyDot
+                    property: "scale"
+                    to: 0.5
+                    duration: 260
+                    easing.type: Easing.InQuad
+                }
+
+            }
+
         }
+
     }
 
     // add task button

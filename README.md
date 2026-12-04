@@ -1,9 +1,9 @@
-a simple quickshell sidebar for personal use, work in progress
+a simple quickshell sidebar for personal use, pretty much done
 
 Mainly inspired by end-4 dotfiles, but also other rices I've seen on reddit.
 
 
-![alt text](https://raw.githubusercontent.com/2005Andrei/quickshell-sidebar/refs/heads/main/screenshot.png)
+![demo](https://raw.githubusercontent.com/2005Andrei/quickshell-sidebar/refs/heads/main/screenshot.png)
 
 
 

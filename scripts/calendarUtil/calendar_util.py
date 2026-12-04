@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""Calendar backend for the quickshell sidebar.
-
-Reads/writes the same vdir calendars khal uses (one .ics file per event), so
-anything vdirsyncer syncs (iCloud, Google, Nextcloud...) shows up here, and
-events added here get pushed back by vdirsyncer.
-
-Only uses libraries khal already depends on (python-icalendar,
-python-recurring-ical-events), so it runs on the system python.
-
-  calendar_util.py list --from 2026-12-01 --to 2027-01-10
-  calendar_util.py add --title "Dentist" --date 2026-12-05 --start 14:00 --end 15:00 --remind 15
-  calendar_util.py add --kind reminder --title "Call mom" --date 2026-12-05 --start 18:30
-  calendar_util.py delete --uid <uid>
-"""
-
 import argparse
 import glob
 import json
@@ -37,12 +22,15 @@ TASKS_FILE = HOME / ".local/share/tasks/tasks.json"
 LISTS_FILE = HOME / ".local/share/tasks/lists.json"
 ERRANDS_FILE = HOME / ".local/share/errands/data.json"
 
-# lists whose tasks are shown on the calendar as "today / this week / this month"
-PERIOD_LISTS = {"day": "day", "daily": "day", "week": "week", "weekly": "week", "month": "month", "monthly": "month"}
+PERIOD_LISTS = {
+    "day": "day",
+    "daily": "day",
+    "week": "week",
+    "weekly": "week",
+    "month": "month",
+    "monthly": "month",
+}
 
-# used when a calendar has no colour of its own (catppuccin, matches the sidebar).
-# Skips mauve and blue: the calendar uses those for reminders and tasks.
-# To pick one yourself, add `color = #rrggbb` under the calendar in khal's config.
 PALETTE = ["#5d5fef", "#fab387", "#94e2d5", "#f38ba8", "#f9e2af", "#eba0ac"]
 
 
@@ -56,8 +44,6 @@ def local_tz():
 
 TZ = local_tz()
 
-
-# ---------------------------------------------------------------- calendars
 
 def read_khal_calendars():
     """Parse the [[name]] blocks of khal's config: path, type, color, readonly."""
@@ -97,24 +83,31 @@ def calendars():
             paths = [path]
         for p in paths:
             name = c["name"] if c.get("type") != "discover" else display_name(p)
-            out.append({
-                "name": name,
-                "path": p,
-                "color": c.get("color"),
-                "writable": c.get("readonly", "").lower() not in ("true", "yes", "1"),
-            })
+            out.append(
+                {
+                    "name": name,
+                    "path": p,
+                    "color": c.get("color"),
+                    "writable": c.get("readonly", "").lower()
+                    not in ("true", "yes", "1"),
+                }
+            )
     if not out and DEFAULT_ROOT.exists():
-        out = [{"name": p.name, "path": str(p), "color": None, "writable": True}
-               for p in sorted(DEFAULT_ROOT.iterdir()) if p.is_dir()]
+        out = [
+            {"name": p.name, "path": str(p), "color": None, "writable": True}
+            for p in sorted(DEFAULT_ROOT.iterdir())
+            if p.is_dir()
+        ]
     for i, c in enumerate(out):
-        # vdirsyncer can store the server's colour in a `color` file next to the events
         color_file = Path(c["path"]) / "color"
         if not c["color"] and color_file.exists():
             c["color"] = color_file.read_text().strip()[:7] or None
         if not c["color"] or not c["color"].startswith("#"):
-            # first calendar (your local one) gets the accent; the rest are keyed on
-            # their name so they keep their colour when calendars are added
-            c["color"] = PALETTE[0] if i == 0 else PALETTE[1 + zlib.crc32(c["name"].encode()) % (len(PALETTE) - 1)]
+            c["color"] = (
+                PALETTE[0]
+                if i == 0
+                else PALETTE[1 + zlib.crc32(c["name"].encode()) % (len(PALETTE) - 1)]
+            )
     return out
 
 
@@ -122,8 +115,6 @@ def display_name(path):
     f = Path(path) / "displayname"
     return f.read_text().strip() if f.exists() else Path(path).name
 
-
-# ---------------------------------------------------------------- events
 
 def to_local(value):
     """date stays date; datetimes become naive local time."""
@@ -168,7 +159,7 @@ def list_events(start, end):
                 with open(f, "rb") as fh:
                     ical = icalendar.Calendar.from_ical(fh.read())
                 occurrences = recurring_ical_events.of(ical).between(win_start, win_end)
-            except Exception as e:  # one broken file shouldn't hide the rest
+            except Exception as e:
                 print(f"skipping {f}: {e}", file=sys.stderr)
                 continue
             for ev in occurrences:
@@ -184,24 +175,24 @@ def list_events(start, end):
                     e = s if isinstance(s, datetime) else s + timedelta(days=1)
                 all_day = not isinstance(s, datetime)
                 kind = str(ev.get("X-SIDEBAR-KIND", "")).lower() or "event"
-                events.append({
-                    "uid": str(ev.get("UID", "")),
-                    "title": str(ev.get("SUMMARY", "(no title)")),
-                    "location": str(ev.get("LOCATION", "")),
-                    "start": iso(s),
-                    "end": iso(e),
-                    "allDay": all_day,
-                    "kind": kind,
-                    "calendar": cal["name"],
-                    "color": cal["color"],
-                    "writable": cal["writable"],
-                    "alarms": alarm_times(ev, s, e),
-                })
+                events.append(
+                    {
+                        "uid": str(ev.get("UID", "")),
+                        "title": str(ev.get("SUMMARY", "(no title)")),
+                        "location": str(ev.get("LOCATION", "")),
+                        "start": iso(s),
+                        "end": iso(e),
+                        "allDay": all_day,
+                        "kind": kind,
+                        "calendar": cal["name"],
+                        "color": cal["color"],
+                        "writable": cal["writable"],
+                        "alarms": alarm_times(ev, s, e),
+                    }
+                )
     events.sort(key=lambda e: (e["start"][:10], not e["allDay"], e["start"]))
     return events
 
-
-# ---------------------------------------------------------------- tasks
 
 def load_json(path, default):
     try:
@@ -241,7 +232,13 @@ def list_tasks(start, end):
             continue
         key = PERIOD_LISTS.get(str(lists.get(t.get("list_uid"), "")).strip().lower())
         if key:
-            period[key].append({"uid": t["uid"], "text": t.get("text", ""), "completed": bool(t.get("completed"))})
+            period[key].append(
+                {
+                    "uid": t["uid"],
+                    "text": t.get("text", ""),
+                    "completed": bool(t.get("completed")),
+                }
+            )
 
     due = []
     for t in errands:
@@ -255,31 +252,37 @@ def list_tasks(start, end):
             continue
         day = d.date() if isinstance(d, datetime) else d
         if start <= day < end:
-            due.append({
-                "uid": t["uid"],
-                "text": current.get("text", t.get("text", "")),
-                "due": iso(d),
-                "allDay": not isinstance(d, datetime),
-                "completed": bool(current.get("completed")),
-                "list": lists.get(t.get("list_uid"), ""),
-            })
+            due.append(
+                {
+                    "uid": t["uid"],
+                    "text": current.get("text", t.get("text", "")),
+                    "due": iso(d),
+                    "allDay": not isinstance(d, datetime),
+                    "completed": bool(current.get("completed")),
+                    "list": lists.get(t.get("list_uid"), ""),
+                }
+            )
     return {"period": period, "due": due}
 
-
-# ---------------------------------------------------------------- commands
 
 def cmd_list(args):
     start = date.fromisoformat(args.start)
     end = date.fromisoformat(args.end)
     cals = calendars()
-    print(json.dumps({
-        "events": list_events(start, end),
-        "tasks": list_tasks(start, end),
-        "calendars": [{k: c[k] for k in ("name", "color", "writable")} for c in cals],
-        "defaultCalendar": default_calendar(cals),
-        # set up by setup-sync.sh; the sidebar shows a sync button when true
-        "syncConfigured": shutil.which("vdirsyncer") is not None and (HOME / ".config/vdirsyncer/config").exists(),
-    }))
+    print(
+        json.dumps(
+            {
+                "events": list_events(start, end),
+                "tasks": list_tasks(start, end),
+                "calendars": [
+                    {k: c[k] for k in ("name", "color", "writable")} for c in cals
+                ],
+                "defaultCalendar": default_calendar(cals),
+                "syncConfigured": shutil.which("vdirsyncer") is not None
+                and (HOME / ".config/vdirsyncer/config").exists(),
+            }
+        )
+    )
 
 
 def default_calendar(cals):
@@ -312,11 +315,11 @@ def cmd_add(args):
             sys.exit("--start is required unless --allday")
         s = datetime.combine(day, time.fromisoformat(args.start)).replace(tzinfo=TZ)
         if args.kind == "reminder":
-            e = s  # a point in time
+            e = s
         elif args.end:
             e = datetime.combine(day, time.fromisoformat(args.end)).replace(tzinfo=TZ)
             if e <= s:
-                e += timedelta(days=1)  # e.g. 23:00 -> 01:00
+                e += timedelta(days=1)
         else:
             e = s + timedelta(hours=1)
         ev.add("DTSTART", s)
@@ -344,7 +347,7 @@ def cmd_add(args):
     ical.add("VERSION", "2.0")
     ical.add_component(ev)
     try:
-        ical.add_missing_timezones()  # VTIMEZONE so iCloud/Google read the time right
+        ical.add_missing_timezones()
     except AttributeError:
         pass
 
@@ -364,7 +367,10 @@ def cmd_delete(args):
             if args.uid.encode() not in data:
                 continue
             try:
-                uids = {str(c.get("UID")) for c in icalendar.Calendar.from_ical(data).walk("VEVENT")}
+                uids = {
+                    str(c.get("UID"))
+                    for c in icalendar.Calendar.from_ical(data).walk("VEVENT")
+                }
             except ValueError:
                 continue
             if args.uid in uids:
@@ -375,7 +381,9 @@ def cmd_delete(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("list")
@@ -390,7 +398,9 @@ def main():
     p.add_argument("--end")
     p.add_argument("--allday", action="store_true")
     p.add_argument("--kind", choices=["event", "reminder"], default="event")
-    p.add_argument("--remind", type=int, action="append", help="minutes before start; repeatable")
+    p.add_argument(
+        "--remind", type=int, action="append", help="minutes before start; repeatable"
+    )
     p.add_argument("--calendar")
     p.add_argument("--location")
     p.set_defaults(func=cmd_add)

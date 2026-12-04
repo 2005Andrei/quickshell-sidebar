@@ -41,23 +41,20 @@ Rectangle {
     property int pomodoroLapDuration: 1500
     property bool pomodoroRunning: false
     property bool pomodoroBreak: false
-    property real pomodoroEndsAt: 0 // ms timestamp, only meaningful while running
+    property real pomodoroEndsAt: 0 
 
-    readonly property color colBreak: "#cba6f7" // catppuccin mauve, sits next to the indigo accent
+    readonly property color colBreak: "#cba6f7" 
     readonly property color phaseColor: pomodoroBreak ? colBreak : colPrimary
     readonly property color onPhaseColor: pomodoroBreak ? "#11111b" : colOnPrimary
 
-    // stopwatch keeps wall-clock time so it doesn't drift like a 10ms Timer counter would
-    property real stopwatchTime: 0 // elapsed ms
-    property real stopwatchBase: 0 // ms accumulated before the current run
+    property real stopwatchTime: 0 
+    property real stopwatchBase: 0 
     property real stopwatchStartedAt: 0
     property bool stopwatchRunning: false
     property bool showTimeDialog: false
 
-    // a task was ticked in the calendar; shell.qml forwards this to the tasks card
     signal taskToggled(string uid, bool completed)
 
-    // shell.qml calls this whenever the sidebar opens
     function refreshCalendar() {
         calendarView.refresh();
     }
@@ -103,7 +100,6 @@ Rectangle {
         lapsModel.insert(0, { "number": lapsModel.count + 1, "split": total - previous, "total": total });
     }
 
-    // ms -> "mm:ss" (or "h:mm:ss"), optionally with ".cc"
     function formatMs(ms, withCs) {
         const t = Math.floor(ms / 10);
         const cs = t % 100;
@@ -147,7 +143,7 @@ Rectangle {
                 const wasBreak = root.pomodoroBreak;
                 endSound.playSound();
                 notifier.send(wasBreak ? "Break's over" : "Focus session done", wasBreak ? "Back to focus." : "Time for a break.");
-                root.setMode(!wasBreak); // ready, not started
+                root.setMode(!wasBreak); 
             }
         }
     }
@@ -274,7 +270,6 @@ Rectangle {
                             anchors.fill: parent
                             preferredRendererType: Shape.CurveRenderer
 
-                            // ticks once a second; animate between ticks so the arc moves smoothly
                             Behavior on progress {
                                 NumberAnimation { duration: 1000; easing.type: Easing.Linear }
                             }
@@ -310,7 +305,6 @@ Rectangle {
                                 }
                             }
 
-                            // animated copy of the phase colour
                             QtObject {
                                 id: ringColor
                                 property color color: root.phaseColor
@@ -385,7 +379,6 @@ Rectangle {
                                         let intTime = parseInt(text);
                                         let seconds = newTime - intTime;
                                         if (!isNaN(newTime)) {
-                                            // applies to whichever mode is showing
                                             let total = (newTime - seconds) * 60 + seconds * 100;
                                             if (root.pomodoroBreak)
                                                 root.breakTime = total;
@@ -398,7 +391,6 @@ Rectangle {
                                 }
                             }
 
-                            // Focus / Break switch
                             Item {
                                 id: modeSwitch
                                 Layout.alignment: Qt.AlignHCenter
@@ -652,7 +644,6 @@ Rectangle {
                             onClicked: root.stopwatchRunning = !root.stopwatchRunning
                         }
 
-                        // "Lap" while running, "Reset" while paused
                         Button {
                             implicitHeight: 35
                             implicitWidth: 90
@@ -684,7 +675,6 @@ Rectangle {
                         spacing: 2
                         model: lapsModel
 
-                        // highlight fastest/slowest once there are enough laps to compare
                         property real fastest: {
                             let m = Infinity;
                             for (let i = 0; i < lapsModel.count; i++)

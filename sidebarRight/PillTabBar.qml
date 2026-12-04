@@ -1,8 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Equal-width tabs with a sliding pill. The pill's leading edge moves first and
-// the trailing edge catches up with a little overshoot, so it stretches between tabs.
 Item {
     id: bar
 

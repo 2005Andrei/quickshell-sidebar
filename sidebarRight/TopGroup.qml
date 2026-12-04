@@ -37,7 +37,6 @@ Rectangle {
     property string icon: jsonData["icon"]
     property string description: jsonData["description"] ?? ""
 
-    // "-3.00" -> "-3", "-0.00" -> "0"
     function deg(v) {
         let n = Math.round(parseFloat(v));
         if (isNaN(n))
@@ -200,13 +199,12 @@ Rectangle {
             Item {
                 id: secondPage
 
-                // Add/remove cities here; tz is any name from /usr/share/zoneinfo
                 property var zones: [
                     { city: "New York", tz: "America/New_York" },
                     { city: "Bangkok", tz: "Asia/Bangkok" },
                     { city: "Frankfurt", tz: "Europe/Berlin" }
                 ]
-                property var offsets: ({}) // tz -> minutes east of UTC
+                property var offsets: ({}) 
                 property date now: new Date()
                 readonly property int localOffset: -now.getTimezoneOffset()
 
@@ -221,7 +219,6 @@ Rectangle {
                     return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds());
                 }
 
-                // "-7h", "+5.5h · tomorrow"
                 function relative(offsetMin) {
                     if (offsetMin === undefined)
                         return "";
@@ -241,7 +238,6 @@ Rectangle {
                     onTriggered: secondPage.now = new Date()
                 }
 
-                // UTC offsets only change with DST, so ask `date` for them every 30 minutes
                 Timer {
                     interval: 30 * 60 * 1000
                     running: true
@@ -376,7 +372,6 @@ Rectangle {
             
 
 
-        // page dots: pill-shaped, click one to jump to that page
         Row {
             id: indicator
             spacing: 6

@@ -5,12 +5,9 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 
-// Month grid + agenda for the selected day.
-// Data comes from scripts/calendarUtil/calendar_util.py (khal/vdirsyncer calendars + tasks).
 Item {
     id: cal
 
-    // colours (BottomGroup passes its own in)
     property color colOnSurface: "#CDD6F4"
     property color colSubtext: "#A6ADC8"
     property color colLayer2: "#313244"
@@ -32,7 +29,6 @@ Item {
     property int viewYear: today.getFullYear()
     property int viewMonth: today.getMonth()
 
-    // from the helper
     property var events: []
     property var dueTasks: []
     property var periodTasks: ({ "day": [], "week": [], "month": [] })
@@ -42,15 +38,13 @@ Item {
     property bool loadedOnce: false
     property string loadError: ""
 
-    // derived
     property var dayMarkers: ({})
-    property var agendaEvents: []  // events + reminders for the selected day
-    property var agendaTasks: []   // due / day / week / month tasks, with section headers
+    property var agendaEvents: []  
+    property var agendaTasks: []   
     property int openTaskCount: 0
-    property int agendaView: 0     // 0 = events, 1 = tasks; kept while changing days
+    property int agendaView: 0     
     readonly property var agenda: agendaView === 0 ? agendaEvents : agendaTasks
 
-    // ---------------------------------------------------------------- dates
 
     function startOfDay(d) {
         return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -64,7 +58,6 @@ Item {
     function sameDay(a, b) {
         return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
     }
-    // "2026-12-04" or "2026-12-04T14:30" as local time (Date() would read the first as UTC)
     function parseLocal(s) {
         const m = s.match(/^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/);
         return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) : new Date(NaN);
@@ -72,7 +65,6 @@ Item {
     function hhmm(d) {
         return String(d.getHours()).padStart(2, '0') + ":" + String(d.getMinutes()).padStart(2, '0');
     }
-    // monday-first grid start for the viewed month
     function gridStart() {
         const first = new Date(viewYear, viewMonth, 1);
         return addDays(first, -((first.getDay() + 6) % 7));
@@ -110,7 +102,6 @@ Item {
         refresh();
     }
 
-    // keyboard, called from BottomGroup while this tab is showing
     function handleKey(event) {
         if (addDialog.open)
             return false;
@@ -126,7 +117,6 @@ Item {
         return false;
     }
 
-    // ---------------------------------------------------------------- data
 
     function eventOnDay(ev, day) {
         const s = parseLocal(ev.start), e = parseLocal(ev.end);
@@ -211,7 +201,6 @@ Item {
         listSwap.restart();
     }
 
-    // fetch the visible grid plus the next two days (for reminders)
     property bool refreshQueued: false
     function refresh() {
         if (listProc.running) {
@@ -257,7 +246,6 @@ Item {
         }
     }
 
-    // add/delete, then reload (and push to iCloud/Google right away if vdirsyncer is set up)
     Process {
         id: editProc
         stderr: StdioCollector {
@@ -309,14 +297,12 @@ Item {
 
     Component.onCompleted: refresh()
 
-    // the sidebar's tasks file changes whenever a task is added/completed anywhere
     FileView {
         path: Quickshell.env("HOME") + "/.local/share/tasks/tasks.json"
         watchChanges: true
         onFileChanged: cal.refresh()
     }
 
-    // periodic refresh picks up vdirsyncer syncs; also rolls "today" over at midnight
     Timer {
         interval: 120000
         running: true
@@ -332,7 +318,6 @@ Item {
         }
     }
 
-    // ---------------------------------------------------------------- reminders
 
     property real lastAlarmCheck: Date.now()
 
@@ -369,7 +354,6 @@ Item {
             "-u", ev.kind === "reminder" ? "critical" : "normal", ev.title, body]);
     }
 
-    // ---------------------------------------------------------------- add dialog
 
     function openAddDialog() {
         addDialog.reset();
@@ -398,7 +382,6 @@ Item {
         addDialog.open = false;
     }
 
-    // ================================================================ layout
 
     ColumnLayout {
         anchors.fill: parent
@@ -407,7 +390,6 @@ Item {
         anchors.bottomMargin: 10
         spacing: 6
 
-        // month header
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
@@ -428,7 +410,6 @@ Item {
                 Layout.fillWidth: true
             }
 
-            // back to today
             Rectangle {
                 visible: opacity > 0
                 opacity: (cal.viewYear !== cal.today.getFullYear() || cal.viewMonth !== cal.today.getMonth() || !cal.sameDay(cal.selectedDate, cal.today)) ? 1 : 0
@@ -461,7 +442,6 @@ Item {
                 }
             }
 
-            // vdirsyncer (only once setup-sync.sh has been run)
             IconButton {
                 visible: cal.syncConfigured
                 icon: "\uf021"
@@ -494,7 +474,6 @@ Item {
             }
         }
 
-        // weekday initials
         Row {
             Layout.fillWidth: true
             Layout.topMargin: 4
@@ -516,7 +495,6 @@ Item {
             }
         }
 
-        // day grid
         Item {
             id: gridBox
             Layout.fillWidth: true
@@ -649,7 +627,6 @@ Item {
             color: cal.colLayer2
         }
 
-        // agenda header
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 4
@@ -671,7 +648,6 @@ Item {
                 Layout.fillWidth: true
             }
 
-            // Events / Tasks switch, same look as the pomodoro Focus/Break one
             Item {
                 id: viewSwitch
                 implicitWidth: 2 * 76
@@ -749,7 +725,6 @@ Item {
                 }
             }
 
-            // add event / reminder (events view only)
             Rectangle {
                 Layout.leftMargin: 4
                 implicitWidth: 28
@@ -791,7 +766,6 @@ Item {
             }
         }
 
-        // agenda list
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -847,7 +821,6 @@ Item {
         }
     }
 
-    // ================================================================ components
 
     component IconButton: Rectangle {
         id: iconBtn
@@ -892,7 +865,6 @@ Item {
             id: rowHover
         }
 
-        // section header, same style as the world clock title
         RowLayout {
             visible: row.type === "header"
             anchors.fill: parent
@@ -932,7 +904,6 @@ Item {
             spacing: 10
             opacity: row.modelData.past ? 0.5 : 1
 
-            // event: colour bar; reminder: bell; task: checkbox
             Item {
                 implicitWidth: 18
                 implicitHeight: 30
@@ -989,7 +960,6 @@ Item {
                 }
             }
 
-            // time column
             Column {
                 visible: row.type === "event" || row.type === "reminder"
                 Layout.preferredWidth: 42
@@ -1031,7 +1001,6 @@ Item {
                 }
             }
 
-            // delete (events/reminders in writable calendars)
             Rectangle {
                 visible: (row.type === "event" || row.type === "reminder") && row.modelData.writable === true
                 implicitWidth: 26
@@ -1060,7 +1029,6 @@ Item {
         }
     }
 
-    // small pill used for choices in the dialog
     component Chip: Rectangle {
         id: chip
         property string text: ""
@@ -1117,7 +1085,6 @@ Item {
         }
     }
 
-    // ---------------------------------------------------------------- dialog (same look as "Add Task")
 
     Item {
         id: addDialog
@@ -1139,7 +1106,6 @@ Item {
             date = cal.selectedDate;
             remindMinutes = 15;
             calendarName = cal.defaultCalendar;
-            // next full hour (today) or 09:00
             const now = new Date();
             const h = cal.sameDay(cal.selectedDate, cal.today) ? Math.min(now.getHours() + 1, 23) : 9;
             startInput.text = String(h).padStart(2, '0') + ":00";
@@ -1225,7 +1191,6 @@ Item {
                     onAccepted: if (addDialog.canAdd) cal.submitAdd()
                 }
 
-                // date + time
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
@@ -1284,7 +1249,6 @@ Item {
                     }
                 }
 
-                // notification lead time (reminders always fire at their time)
                 Flow {
                     visible: !addDialog.isReminder
                     Layout.fillWidth: true
@@ -1311,7 +1275,6 @@ Item {
                     }
                 }
 
-                // which calendar (only when there's a choice, e.g. after adding iCloud)
                 Flow {
                     visible: addDialog.writableCalendars.length > 1
                     Layout.fillWidth: true
