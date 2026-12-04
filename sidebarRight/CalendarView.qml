@@ -44,7 +44,11 @@ Item {
 
     // derived
     property var dayMarkers: ({})
-    property var agenda: []
+    property var agendaEvents: []  // events + reminders for the selected day
+    property var agendaTasks: []   // due / day / week / month tasks, with section headers
+    property int openTaskCount: 0
+    property int agendaView: 0     // 0 = events, 1 = tasks; kept while changing days
+    readonly property var agenda: agendaView === 0 ? agendaEvents : agendaTasks
 
     // ---------------------------------------------------------------- dates
 
@@ -117,6 +121,7 @@ Item {
         case Qt.Key_Down: selectDate(addDays(selectedDate, 7)); return true;
         case Qt.Key_T: selectDate(today); return true;
         case Qt.Key_N: openAddDialog(); return true;
+        case Qt.Key_V: setAgendaView(1 - agendaView); return true;
         }
         return false;
     }
@@ -158,31 +163,32 @@ Item {
     function rebuildAgenda() {
         const day = selectedDate;
         const key = ymd(day);
-        let items = [];
 
-        const evs = events.filter(ev => eventOnDay(ev, day));
-        if (evs.length > 0) {
-            items.push({ "type": "header", "text": "Schedule", "icon": "" });
-            for (const ev of evs) {
-                const s = parseLocal(ev.start), e = parseLocal(ev.end);
-                let time = "All day", until = "";
-                if (!ev.allDay) {
-                    time = sameDay(s, day) ? hhmm(s) : "→";
-                    until = ev.kind === "reminder" ? "" : (sameDay(e, day) || e.getTime() === addDays(day, 1).getTime() ? hhmm(e) : "→");
-                }
-                items.push({ "type": ev.kind === "reminder" ? "reminder" : "event", "title": ev.title, "time": time, "until": until,
-                    "sub": ev.location || ev.calendar, "color": ev.color, "uid": ev.uid, "writable": ev.writable,
-                    "past": !ev.allDay && e < new Date() });
+        let evItems = [];
+        for (const ev of events.filter(ev => eventOnDay(ev, day))) {
+            const s = parseLocal(ev.start), e = parseLocal(ev.end);
+            let time = "All day", until = "";
+            if (!ev.allDay) {
+                time = sameDay(s, day) ? hhmm(s) : "\u2192";
+                until = ev.kind === "reminder" ? "" : (sameDay(e, day) || e.getTime() === addDays(day, 1).getTime() ? hhmm(e) : "\u2192");
             }
+            evItems.push({ "type": ev.kind === "reminder" ? "reminder" : "event", "title": ev.title, "time": time, "until": until,
+                "sub": ev.location || ev.calendar, "color": ev.color, "uid": ev.uid, "writable": ev.writable,
+                "past": !ev.allDay && e < new Date() });
         }
 
+        let taskItems = [];
+        let open = 0;
         const pushTasks = (title, list) => {
             if (list.length === 0)
                 return;
-            items.push({ "type": "header", "text": title, "icon": "" });
+            taskItems.push({ "type": "header", "text": title, "icon": "\uf0ae" });
             const sorted = list.slice().sort((a, b) => a.completed - b.completed);
-            for (const t of sorted)
-                items.push({ "type": "task", "title": t.text, "uid": t.uid, "completed": t.completed, "sub": t.due && !t.allDay ? "due " + hhmm(parseLocal(t.due)) : "" });
+            for (const t of sorted) {
+                if (!t.completed)
+                    open++;
+                taskItems.push({ "type": "task", "title": t.text, "uid": t.uid, "completed": t.completed, "sub": t.due && !t.allDay ? "due " + hhmm(parseLocal(t.due)) : "" });
+            }
         };
         pushTasks("Due", dueTasks.filter(t => t.due.slice(0, 10) === key));
         if (sameDay(day, today))
@@ -192,7 +198,17 @@ Item {
         if (day.getFullYear() === today.getFullYear() && day.getMonth() === today.getMonth())
             pushTasks("This month", periodTasks.month);
 
-        agenda = items;
+        agendaEvents = evItems;
+        agendaTasks = taskItems;
+        openTaskCount = open;
+    }
+
+    function setAgendaView(v) {
+        if (v === agendaView)
+            return;
+        listSlide.from = v > agendaView ? 18 : -18;
+        agendaView = v;
+        listSwap.restart();
     }
 
     // fetch the visible grid plus the next two days (for reminders)
@@ -655,11 +671,96 @@ Item {
                 Layout.fillWidth: true
             }
 
-            // add event / reminder
+            // Events / Tasks switch, same look as the pomodoro Focus/Break one
+            Item {
+                id: viewSwitch
+                implicitWidth: 2 * 76
+                implicitHeight: 26
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: cal.colLayer2
+                    opacity: 0.6
+                }
+
+                Rectangle {
+                    width: parent.width / 2
+                    height: parent.height
+                    radius: height / 2
+                    x: cal.agendaView * parent.width / 2
+                    color: Qt.alpha(cal.colPrimary, 0.25)
+                    border.width: 1
+                    border.color: Qt.alpha(cal.colPrimary, 0.6)
+
+                    Behavior on x {
+                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
+                    }
+                }
+
+                Row {
+                    anchors.fill: parent
+
+                    Repeater {
+                        model: [{ "label": "Events", "count": cal.agendaEvents.length }, { "label": "Tasks", "count": cal.openTaskCount }]
+
+                        Item {
+                            id: viewOption
+                            required property var modelData
+                            required property int index
+                            readonly property bool active: cal.agendaView === index
+
+                            width: viewSwitch.width / 2
+                            height: viewSwitch.height
+
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: 5
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: viewOption.modelData.label
+                                    font.pixelSize: 12
+                                    font.weight: viewOption.active ? Font.DemiBold : Font.Normal
+                                    color: viewOption.active ? cal.colOnSurface : cal.colSubtext
+
+                                    Behavior on color {
+                                        ColorAnimation { duration: 200 }
+                                    }
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: viewOption.modelData.count > 0
+                                    text: viewOption.modelData.count
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                    color: viewOption.active ? Qt.lighter(cal.colPrimary, 1.5) : cal.colSubtext
+                                    opacity: viewOption.active ? 1 : 0.7
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: cal.setAgendaView(viewOption.index)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // add event / reminder (events view only)
             Rectangle {
+                Layout.leftMargin: 4
                 implicitWidth: 28
                 implicitHeight: 28
                 radius: 9
+                opacity: cal.agendaView === 0 ? 1 : 0
+                enabled: cal.agendaView === 0
+
+                Behavior on opacity {
+                    NumberAnimation { duration: 150 }
+                }
                 color: addMouse.containsMouse ? Qt.lighter(cal.colPrimary, 1.15) : cal.colPrimary
                 scale: addMouse.pressed ? 0.85 : 1
 
@@ -703,13 +804,13 @@ Item {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: cal.loadError !== "" ? "" : ""
+                    text: cal.loadError !== "" ? "" : cal.agendaView === 0 ? "" : ""
                     font.pixelSize: 20
                     color: cal.colSubtext
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: cal.loadError !== "" ? cal.loadError : "Nothing planned"
+                    text: cal.loadError !== "" ? cal.loadError : cal.agendaView === 0 ? "Nothing planned" : "No tasks for this day"
                     font.pixelSize: 14
                     color: "#757575"
                 }
@@ -722,6 +823,16 @@ Item {
                 spacing: 2
                 model: cal.agenda
                 boundsBehavior: Flickable.StopAtBounds
+
+                transform: Translate {
+                    id: listShift
+                }
+
+                ParallelAnimation {
+                    id: listSwap
+                    NumberAnimation { id: listSlide; target: listShift; property: "x"; to: 0; duration: 240; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: agendaList; property: "opacity"; from: 0.2; to: 1; duration: 200 }
+                }
 
                 add: Transition {
                     NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 }
