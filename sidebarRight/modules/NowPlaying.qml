@@ -48,8 +48,10 @@ Panel {
         NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
     }
 
-    implicitHeight: page === 1 ? (player ? Math.max(playerColumn.implicitHeight + 22, 236) : 236)
-                               : (player ? playerColumn.implicitHeight + 22 : 52)
+    // Both pages share the player's height, so sliding between them never
+    // resizes the card (and with it everything below). Only with nothing
+    // playing does the search page need to open the card up.
+    implicitHeight: player ? playerColumn.implicitHeight + 22 : (page === 1 ? 236 : 52)
     clip: true
 
     Behavior on implicitHeight { NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } }
@@ -68,11 +70,16 @@ Panel {
 
     function showPage(i) {
         page = Math.max(0, Math.min(1, i));
-        if (page === 1)
-            search.focusField();
-        else
+        // take keyboard focus once the slide has landed: focusing a field talks
+        // to the compositor's input method, which would hitch the animation
+        if (page === 1) {
+            focusLater.restart();
+        } else {
+            focusLater.stop();
             search.releaseField();
+        }
     }
+    Timer { id: focusLater; interval: 440; onTriggered: if (root.page === 1) search.focusField() }
 
     function togglePlaying() {
         if (player && player.canTogglePlaying)
