@@ -59,10 +59,13 @@ Item {
         }
     }
 
-    // film grain never moves, so paint it once
+    // film grain never moves, so paint it once. Off by default: the school
+    // draws on a clear background.
+    property bool grainVisible: false
     Canvas {
         id: grain
         anchors.fill: parent
+        visible: root.grainVisible
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         onPaint: {

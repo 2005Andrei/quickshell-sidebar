@@ -7,6 +7,7 @@ import Quickshell.Io
 import ".."
 import "../components"
 import "../art"
+import Qt5Compat.GraphicalEffects
 
 // Task lists backed by scripts/taskUtil/sync-tasks (~/.local/share/tasks).
 // A ledger: hairline rows, square checks, and a + in the corner that opens a
@@ -325,16 +326,18 @@ Item {
                     stars: false
                     tint: Theme.subtext1
                     opacity: 0.5
+                    // fade them out toward the list (the card shows through)
+                    layer.enabled: shoal.visible
+                    layer.effect: OpacityMask { maskSource: shoalFade }
                 }
-                // fade them out toward the list
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    height: parent.height * 0.6
+                    id: shoalFade
+                    anchors.fill: parent
+                    visible: false
+                    layer.enabled: true
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: Theme.crust }
-                        GradientStop { position: 1.0; color: Qt.alpha(Theme.crust, 0) }
+                        GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0) }
+                        GradientStop { position: 0.6; color: Qt.rgba(0, 0, 0, 1) }
                     }
                 }
             }

@@ -19,7 +19,7 @@ Item {
     property real speed: 1
 
     // shell length, in pixels
-    readonly property real size: Math.max(60, Math.min(width * .48, height * .38))
+    readonly property real size: Math.max(48, Math.min(width * .3, height * .24))
 
     // where it is, where it points (radians, 0 = up), how fast it goes
     property real px: width / 2

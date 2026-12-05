@@ -8,7 +8,7 @@ import "../art/SpecimenEngine.js" as Specimen
 import "../art/SeaFanEngine.js" as SeaFan
 
 // A small gallery under the sea. Pick a piece at the top; the choice is
-// remembered. Only the chosen piece exists, and it only runs while this tab is
+// remembered. The pieces draw straight onto the card, with no backdrop. Only the chosen piece exists, and it only runs while this tab is
 // on screen.
 //
 // Keys: <- -> piece · Up Down speed · Space pause · R restart
@@ -72,17 +72,6 @@ Item {
             return true;
         }
         return false;
-    }
-
-    // the water: crust at the surface, a little bluer toward the floor
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -Theme.pad + 1
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.crust }
-            GradientStop { position: 0.55; color: Theme.mix(Theme.crust, Theme.base, 0.6) }
-            GradientStop { position: 1.0; color: Theme.mix(Theme.crust, Theme.sapphire, 0.09) }
-        }
     }
 
     ColumnLayout {

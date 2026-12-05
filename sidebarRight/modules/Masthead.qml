@@ -6,6 +6,7 @@ import Quickshell.Io
 import ".."
 import "../components"
 import "../art"
+import Qt5Compat.GraphicalEffects
 
 // The cover of the sidebar: two dotted fish drifting behind a large clock,
 // the weather, three other cities and a strip of system meters.
@@ -60,34 +61,50 @@ Panel {
         anchors.margins: 1
         clip: true
 
-        SpaceFish {
-            id: fish
+        // Keep the type legible where it sits over the fish by fading the fish
+        // out there (left side and the bottom rows), not by darkening the card.
+        Item {
+            id: fishLayer
             anchors.fill: parent
-            active: root.artActive && Theme.artMotion && Settings.mastheadFish
-            visible: opacity > 0.01
-            detail: 0.8
-            fps: 24
-            opacity: Settings.mastheadFish ? 0.78 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.slow; easing.type: Easing.InOutQuad } }
+            visible: fish.opacity > 0.01
+            layer.enabled: visible
+            layer.effect: OpacityMask { maskSource: bottomFade }
+
+            SpaceFish {
+                id: fish
+                anchors.fill: parent
+                active: root.artActive && Theme.artMotion && Settings.mastheadFish
+                detail: 0.8
+                fps: 24
+                opacity: Settings.mastheadFish ? 0.78 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.slow; easing.type: Easing.InOutQuad } }
+                layer.enabled: fishLayer.visible
+                layer.effect: OpacityMask { maskSource: sideFade }
+            }
         }
 
-        // keep the type legible where it sits over the fish
         Rectangle {
+            id: sideFade
             anchors.fill: parent
+            visible: false
+            layer.enabled: true
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Qt.alpha(Theme.crust, 0.55) }
-                GradientStop { position: 0.55; color: Qt.alpha(Theme.crust, 0.0) }
+                GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.45) }
+                GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 1) }
             }
         }
         Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 92
+            id: bottomFade
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            readonly property real band: 92 / Math.max(1, height)
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.alpha(Theme.crust, 0.0) }
-                GradientStop { position: 0.45; color: Qt.alpha(Theme.crust, 0.82) }
+                GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 1) }
+                GradientStop { position: 1 - bottomFade.band; color: Qt.rgba(0, 0, 0, 1) }
+                GradientStop { position: 1 - bottomFade.band * 0.55; color: Qt.rgba(0, 0, 0, 0.18) }
+                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.18) }
             }
         }
     }

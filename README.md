@@ -125,6 +125,9 @@ quarter of one core while it is on screen (on the Tasks tab, and behind the cloc
 if you turn them on). The murmuration, on its own tab, costs about half of one,
 and the masthead fish pause while it runs. Only the chosen Sea piece exists at a
 time. The turtle is painted once and then only moved, so it costs almost nothing.
+All the art draws on a clear background, straight onto the card: where the fish
+need to stay out of the way of text, they fade out themselves (an opacity mask)
+instead of sitting under a dark overlay.
 
 ### Layout
 
