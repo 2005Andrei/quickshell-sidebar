@@ -12,6 +12,7 @@ import "modules"
 //   1-5 / PgUp PgDn   switch tab        Esc   close (or cancel an edit)
 //   P , .             play/pause, prev, next
 //   F                 fish behind the clock on/off
+//   /                 search Spotify (the player card's second page)
 //   per tab: Tasks N [ ] <- ->  ·  Agenda arrows T N V  ·  Focus Space R B L
 //            Commits R  ·  Sea Space R <- ->
 Item {
@@ -85,6 +86,7 @@ Item {
     onShownChanged: {
         if (shown) {
             fadeIn.restart();
+            nowPlaying.showPage(0);
             agenda.refresh();
             tasks.refresh();
             masthead.replay();
@@ -113,6 +115,8 @@ Item {
             select(current + 1);
         } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_Backtab) {
             select(current - 1);
+        } else if (event.key === Qt.Key_Slash) {
+            nowPlaying.showPage(1);
         } else if (event.key === Qt.Key_F) {
             Settings.mastheadFish = !Settings.mastheadFish;
         } else if (event.key === Qt.Key_P) {
@@ -289,7 +293,17 @@ Item {
                 anchors.topMargin: tabBar.height + 26
                 clip: false
 
-                PageSlot { index: 0; TasksPage { id: tasks; anchors.fill: parent; active: sidebar.shown && sidebar.current === 0 } }
+                PageSlot {
+                    index: 0
+                    TasksPage {
+                        id: tasks
+                        anchors.fill: parent
+                        active: sidebar.shown && sidebar.current === 0
+                        musicPlaying: nowPlaying.playing
+                        bass: nowPlaying.bass
+                        treble: nowPlaying.treble
+                    }
+                }
                 PageSlot {
                     index: 1
                     AgendaPage {

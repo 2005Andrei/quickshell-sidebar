@@ -10,7 +10,8 @@ import "../art"
 
 // Task lists backed by scripts/taskUtil/sync-tasks (~/.local/share/tasks).
 // A ledger: hairline rows, square checks, and a + in the corner that opens a
-// composer. The two fish from the masthead swim along the bottom.
+// composer. The two fish from the masthead swim along the bottom, and an
+// empty list shows a wire ring that moves with the music.
 Item {
     id: page
 
@@ -25,6 +26,10 @@ Item {
     property int doneCount: 0
     // the sidebar is open on this tab
     property bool active: false
+    // music, for the resonance ring in the empty state (set by the sidebar)
+    property bool musicPlaying: false
+    property real bass: 0
+    property real treble: 0
     // the composer is open (the + in the corner was pressed, or N)
     property bool composing: false
 
@@ -342,16 +347,20 @@ Item {
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: -50
+                anchors.verticalCenterOffset: -40
                 spacing: 8
                 visible: (page.view === 0 ? page.openCount : page.doneCount) === 0
                 opacity: 0.9
 
-                AsciiSea {
+                Resonance {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    running: page.active && Theme.artMotion
+                    width: page.width
+                    height: 190
+                    active: page.active && Theme.artMotion
+                    live: page.musicPlaying
+                    bass: page.bass
+                    treble: page.treble
                 }
-                Item { width: 1; height: 6 }
 
                 Mono {
                     anchors.horizontalCenter: parent.horizontalCenter

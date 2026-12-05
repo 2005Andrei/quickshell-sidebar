@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -10,6 +11,9 @@ import "../components"
 
 // Whatever is playing (Spotify, a browser, mpv...) over MPRIS. Album art is
 // printed as a halftone until you hover it; cava draws the spectrum in dots.
+//
+// Two pages side by side: the player, and a Spotify search. Swipe sideways on
+// the touchpad, drag, click the marks at the bottom, or press / to search.
 Panel {
     id: root
 
@@ -27,8 +31,25 @@ Panel {
     readonly property real length: player && player.lengthSupported ? Math.max(0, player.length) : 0
     readonly property bool canSeek: !!player && player.canSeek && player.positionSupported && length > 0
     property real position: 0
+    // low and high ends of the spectrum (0..1), for anything that wants to dance
+    readonly property real bass: spectrum.bass
+    readonly property real treble: spectrum.treble
 
-    implicitHeight: player ? playerColumn.implicitHeight + 22 : 52
+    // 0 the player, 1 search
+    property int page: 0
+    // live horizontal drag, in pixels
+    property real dragShift: 0
+    readonly property real offset: Math.max(0, Math.min(width, page * width - dragShift))
+    // the offset as drawn: follows a drag directly, eases otherwise
+    readonly property real shown: shownAnimated
+    property real shownAnimated: offset
+    Behavior on shownAnimated {
+        enabled: !swipe.active
+        NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+    }
+
+    implicitHeight: page === 1 ? (player ? Math.max(playerColumn.implicitHeight + 22, 236) : 236)
+                               : (player ? playerColumn.implicitHeight + 22 : 52)
     clip: true
 
     Behavior on implicitHeight { NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } }
@@ -43,6 +64,14 @@ Panel {
             return;
         const i = players.indexOf(player);
         pinned = players[(i + 1) % players.length].dbusName;
+    }
+
+    function showPage(i) {
+        page = Math.max(0, Math.min(1, i));
+        if (page === 1)
+            search.focusField();
+        else
+            search.releaseField();
     }
 
     function togglePlaying() {
@@ -74,184 +103,279 @@ Panel {
         onTriggered: if (root.player) root.player.positionChanged()
     }
 
-    // ------------------------------------------------------------ empty state
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: Theme.pad
-        anchors.rightMargin: 10
-        visible: !root.player
-        spacing: 10
+    // ------------------------------------------------------------ swiping
+    // two-finger swipe on a touchpad (or a sideways wheel)
+    property real wheelAcc: 0
+    WheelHandler {
+        orientation: Qt.Horizontal
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => {
+            const d = event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x / 2;
+            if (wheelCool.running)
+                return;
+            root.wheelAcc += d;
+            wheelReset.restart();
+            if (Math.abs(root.wheelAcc) > 70) {
+                root.showPage(root.page + (root.wheelAcc < 0 ? 1 : -1));
+                root.wheelAcc = 0;
+                wheelCool.restart();
+            }
+        }
+    }
+    Timer { id: wheelReset; interval: 220; onTriggered: root.wheelAcc = 0 }
+    Timer { id: wheelCool; interval: 450 }
 
-        Icon {
-            glyph: String.fromCodePoint(0xF0387)
-            color: Theme.faint
-        }
-        Mono {
-            Layout.fillWidth: true
-            text: "No signal // nothing playing"
-            color: Theme.faint
-        }
-        TickButton {
-            text: "Open Spotify"
-            onClicked: Quickshell.execDetached(["spotify"])
+    // or drag it with the pointer (anywhere that isn't a control)
+    DragHandler {
+        id: swipe
+        target: null
+        xAxis.enabled: true
+        yAxis.enabled: false
+        onTranslationChanged: root.dragShift = translation.x
+        onActiveChanged: {
+            if (!active) {
+                const shift = root.dragShift;
+                root.dragShift = 0;
+                if (Math.abs(shift) > 50)
+                    root.showPage(root.page + (shift < 0 ? 1 : -1));
+            }
         }
     }
 
-    // ------------------------------------------------------------ player
-    ColumnLayout {
-        id: playerColumn
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: Theme.pad
-        anchors.topMargin: 12
-        visible: !!root.player
-        spacing: 10
+    // ------------------------------------------------------------ page 1: player
+    Item {
+        id: playerPage
+        x: -root.shown
+        width: root.width
+        height: root.height
+        opacity: 1 - root.shown / Math.max(1, root.width) * 0.8
 
+        // ------------------------------------------------------------ empty state
         RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
+            anchors.fill: parent
+            anchors.leftMargin: Theme.pad
+            anchors.rightMargin: 10
+            visible: !root.player
+            spacing: 10
 
-            Mono {
-                text: "Source // " + (root.player ? root.player.identity || "player" : "")
+            Icon {
+                glyph: String.fromCodePoint(0xF0387)
                 color: Theme.faint
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-            }
-            Rectangle {
-                id: liveDot
-                width: 5
-                height: 5
-                color: root.playing ? Theme.accent : Theme.faint
-                SequentialAnimation on opacity {
-                    running: root.playing && root.active
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.2; duration: 700 }
-                    NumberAnimation { to: 1; duration: 700 }
-                    onRunningChanged: if (!running) liveDot.opacity = 1
-                }
             }
             Mono {
-                text: root.playing ? "Playing" : root.player && root.player.playbackState === MprisPlaybackState.Stopped ? "Stopped" : "Paused"
-                color: root.playing ? Theme.paper : Theme.mute
+                Layout.fillWidth: true
+                text: "No signal // nothing playing"
+                color: Theme.faint
             }
             TickButton {
-                visible: root.players.length > 1
-                implicitWidth: 22
-                implicitHeight: 18
-                glyph: String.fromCodePoint(0xF04E1)
-                glyphSize: 11
-                onClicked: root.cyclePlayer()
+                text: "Open Spotify"
+                onClicked: Quickshell.execDetached(["spotify"])
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 14
+        // ------------------------------------------------------------ player
+        ColumnLayout {
+            id: playerColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Theme.pad
+            anchors.topMargin: 12
+            visible: !!root.player
+            spacing: 10
 
-            Halftone {
-                Layout.preferredWidth: 104
-                Layout.preferredHeight: 104
-                source: root.player ? root.player.trackArtUrl : ""
-            }
-
-            ColumnLayout {
-                id: info
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: 2
+                spacing: 8
 
-                transform: Translate { id: infoShift }
-
-                ParallelAnimation {
-                    id: trackIntro
-                    NumberAnimation { target: info; property: "opacity"; from: 0; to: 1; duration: Theme.med }
-                    NumberAnimation { target: infoShift; property: "y"; from: 8; to: 0; duration: Theme.slow; easing.type: Easing.OutCubic }
-                }
-
-                Sans {
+                Mono {
+                    text: "Source // " + (root.player ? root.player.identity || "player" : "")
+                    color: Theme.faint
                     Layout.fillWidth: true
-                    text: root.player ? root.player.trackTitle || "Untitled" : ""
-                    font.pixelSize: 17
-                    font.weight: Font.Medium
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
                     elide: Text.ElideRight
-                    lineHeight: 0.95
                 }
-                Sans {
-                    Layout.fillWidth: true
-                    text: root.player ? root.player.trackArtist || "Unknown artist" : ""
-                    font.pixelSize: 13
-                    color: Theme.mute
-                    elide: Text.ElideRight
+                Rectangle {
+                    id: liveDot
+                    width: 5
+                    height: 5
+                    color: root.playing ? Theme.accent : Theme.faint
+                    SequentialAnimation on opacity {
+                        running: root.playing && root.active
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 0.2; duration: 700 }
+                        NumberAnimation { to: 1; duration: 700 }
+                        onRunningChanged: if (!running) liveDot.opacity = 1
+                    }
                 }
                 Mono {
-                    Layout.fillWidth: true
-                    text: root.player ? root.player.trackAlbum || "" : ""
-                    color: Theme.faint
-                    elide: Text.ElideRight
+                    text: root.playing ? "Playing" : root.player && root.player.playbackState === MprisPlaybackState.Stopped ? "Stopped" : "Paused"
+                    color: root.playing ? Theme.paper : Theme.mute
+                }
+                TickButton {
+                    visible: root.players.length > 1
+                    implicitWidth: 22
+                    implicitHeight: 18
+                    glyph: String.fromCodePoint(0xF04E1)
+                    glyphSize: 11
+                    onClicked: root.cyclePlayer()
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 14
+
+                Halftone {
+                    Layout.preferredWidth: 104
+                    Layout.preferredHeight: 104
+                    source: root.player ? root.player.trackArtUrl : ""
                 }
 
-                Item { Layout.fillHeight: true }
-
-                Spectrum {
+                ColumnLayout {
+                    id: info
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    live: root.active && root.playing
+                    Layout.fillHeight: true
+                    spacing: 2
+
+                    transform: Translate { id: infoShift }
+
+                    ParallelAnimation {
+                        id: trackIntro
+                        NumberAnimation { target: info; property: "opacity"; from: 0; to: 1; duration: Theme.med }
+                        NumberAnimation { target: infoShift; property: "y"; from: 8; to: 0; duration: Theme.slow; easing.type: Easing.OutCubic }
+                    }
+
+                    Sans {
+                        Layout.fillWidth: true
+                        text: root.player ? root.player.trackTitle || "Untitled" : ""
+                        font.pixelSize: 17
+                        font.weight: Font.Medium
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        lineHeight: 0.95
+                    }
+                    Sans {
+                        Layout.fillWidth: true
+                        text: root.player ? root.player.trackArtist || "Unknown artist" : ""
+                        font.pixelSize: 13
+                        color: Theme.mute
+                        elide: Text.ElideRight
+                    }
+                    Mono {
+                        Layout.fillWidth: true
+                        text: root.player ? root.player.trackAlbum || "" : ""
+                        color: Theme.faint
+                        elide: Text.ElideRight
+                    }
+
+                    Item { Layout.fillHeight: true }
+
+                    Spectrum {
+                        id: spectrum
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 30
+                        live: root.active && root.playing
+                    }
+                }
+            }
+
+            Seek {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 26
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                TickButton {
+                    glyph: String.fromCodePoint(0xF049D)
+                    visible: !!root.player && root.player.shuffleSupported
+                    tint: Theme.accent
+                    active: false
+                    opacity: !!root.player && root.player.shuffle ? 1 : 0.45
+                    onClicked: root.player.shuffle = !root.player.shuffle
+                }
+                TickButton {
+                    glyph: String.fromCodePoint(0xF04AE)
+                    enabledState: !!root.player && root.player.canGoPrevious
+                    onClicked: root.player.previous()
+                }
+                TickButton {
+                    implicitWidth: 44
+                    glyph: String.fromCodePoint(root.playing ? 0xF03E4 : 0xF040A)
+                    glyphSize: 15
+                    active: true
+                    enabledState: !!root.player && root.player.canTogglePlaying
+                    onClicked: root.togglePlaying()
+                }
+                TickButton {
+                    glyph: String.fromCodePoint(0xF04AD)
+                    enabledState: !!root.player && root.player.canGoNext
+                    onClicked: root.player.next()
+                }
+                TickButton {
+                    visible: !!root.player && root.player.loopSupported
+                    glyph: String.fromCodePoint(!!root.player && root.player.loopState === MprisLoopState.Track ? 0xF0458 : 0xF0456)
+                    opacity: !!root.player && root.player.loopState !== MprisLoopState.None ? 1 : 0.45
+                    onClicked: {
+                        const s = root.player.loopState;
+                        root.player.loopState = s === MprisLoopState.None ? MprisLoopState.Playlist : s === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None;
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Volume {
+                    Layout.preferredWidth: 150
                 }
             }
         }
+    }
 
-        Seek {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 26
-        }
+    // ------------------------------------------------------------ page 2: search
+    SpotifySearch {
+        id: search
+        x: root.width - root.shown
+        width: root.width
+        height: root.height
+        opacity: 0.2 + root.shown / Math.max(1, root.width) * 0.8
+        visible: root.shown > 1
+        active: root.active && root.page === 1
+        spotify: root.players.find(p => (p.identity || "").toLowerCase() === "spotify") || null
+        onBack: root.showPage(0)
+        onPlayed: backLater.restart()
+    }
+    Timer { id: backLater; interval: 700; onTriggered: root.showPage(0) }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 2
+    // which page: two short marks on the bottom edge
+    Row {
+        z: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 4
+        spacing: 4
 
-            TickButton {
-                glyph: String.fromCodePoint(0xF049D)
-                visible: !!root.player && root.player.shuffleSupported
-                tint: Theme.accent
-                active: false
-                opacity: !!root.player && root.player.shuffle ? 1 : 0.45
-                onClicked: root.player.shuffle = !root.player.shuffle
-            }
-            TickButton {
-                glyph: String.fromCodePoint(0xF04AE)
-                enabledState: !!root.player && root.player.canGoPrevious
-                onClicked: root.player.previous()
-            }
-            TickButton {
-                implicitWidth: 44
-                glyph: String.fromCodePoint(root.playing ? 0xF03E4 : 0xF040A)
-                glyphSize: 15
-                active: true
-                enabledState: !!root.player && root.player.canTogglePlaying
-                onClicked: root.togglePlaying()
-            }
-            TickButton {
-                glyph: String.fromCodePoint(0xF04AD)
-                enabledState: !!root.player && root.player.canGoNext
-                onClicked: root.player.next()
-            }
-            TickButton {
-                visible: !!root.player && root.player.loopSupported
-                glyph: String.fromCodePoint(!!root.player && root.player.loopState === MprisLoopState.Track ? 0xF0458 : 0xF0456)
-                opacity: !!root.player && root.player.loopState !== MprisLoopState.None ? 1 : 0.45
-                onClicked: {
-                    const s = root.player.loopState;
-                    root.player.loopState = s === MprisLoopState.None ? MprisLoopState.Playlist : s === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None;
+        Repeater {
+            model: 2
+            Rectangle {
+                required property int index
+                width: root.page === index ? 14 : 6
+                height: 2
+                radius: 1
+                color: root.page === index ? Theme.accent : markMouse.containsMouse ? Theme.mute : Theme.ghost
+                Behavior on width { NumberAnimation { duration: Theme.med; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Theme.fast } }
+
+                MouseArea {
+                    id: markMouse
+                    anchors.fill: parent
+                    anchors.margins: -5
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.showPage(parent.index)
                 }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            Volume {
-                Layout.preferredWidth: 150
             }
         }
     }
@@ -359,6 +483,15 @@ Panel {
         property bool live: false
         property var bars: []
         readonly property int rows: 6
+        readonly property real bass: level(0, 5)
+        readonly property real treble: level(14, 28)
+
+        function level(from, to) {
+            let sum = 0, n = 0;
+            for (let i = from; i < Math.min(to, bars.length); i++, n++)
+                sum += bars[i];
+            return n ? sum / n / 60 : 0;
+        }
 
         onLiveChanged: if (!live) { bars = []; canvas.requestPaint(); }
 
