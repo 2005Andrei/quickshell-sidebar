@@ -31,7 +31,7 @@ PERIOD_LISTS = {
     "monthly": "month",
 }
 
-PALETTE = ["#5d5fef", "#fab387", "#94e2d5", "#f38ba8", "#f9e2af", "#eba0ac"]
+PALETTE = ["#e2452b", "#e0b354", "#7fb8b0", "#c79ad6", "#d98e6a", "#a7c080"]
 
 
 def local_tz():
