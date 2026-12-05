@@ -1,10 +1,128 @@
+> **CLAUDE is working on a beautiful rework of this sidebar.**
+> This branch (`prototype/sidebar-rework`) rebuilds the whole right sidebar from scratch:
+> a new look, generative art, and new utilities. `main` is untouched, so the
+> original sidebar stays exactly where it was.
+
 a simple quickshell sidebar for personal use, pretty much done
 
 Mainly inspired by end-4 dotfiles, but also other rices I've seen on reddit.
 
+![rework preview: tasks, agenda, focus, commits, sea](docs/rework-preview.png)
+
+## The rework
+
+Ink on near-black, warm paper text, hairline rules and one vermilion accent,
+with small technical labels (`NR-02 // AUDIO`) and registration ticks on the
+cards. The look and the two fish pieces come from the
+[Chaldea](https://chaldea.vercel.app/) widget library for Quickshell.
+
+**Masthead**
+
+- A large thin clock, a sixty-tick seconds ruler, the date and a decoding greeting
+- Weather from the existing `weatherUtil` cache
+- New York, Frankfurt and Bangkok clocks with a day/night mark
+- CPU, memory and battery as dot meters, plus uptime
+- *Fish in space*: two skeletal, dotted fish drifting behind it all. Click to send them darting.
+
+**Now playing** (any MPRIS player: Spotify, browsers, mpv…)
+
+- Album art printed as a halftone of dots; hover for the real cover
+- A live spectrum from `cava`, drawn in dots
+- A tick-ruler seek bar (hover to preview a time, click to seek)
+- Shuffle, previous, play/pause, next and loop
+- System volume (PipeWire) on a stippled slider, with mute
+- Switch between players when several are open; offers to open Spotify when nothing plays
+
+**Tabs** (`1`–`5`, `PgUp`/`PgDn` or click):
+
+| Tab | What it does |
+| --- | --- |
+| 01 Tasks | Your `sync-tasks` lists as a ledger: list picker, Open/Done, inline composer (`N`), and the same pop, burst, strike and fly-to-Done animation as before |
+| 02 Agenda | The khal/vdirsyncer calendar: month grid, events, reminders, tasks for the day, add dialog, sync, notifications |
+| 03 Focus | A pomodoro on a sixty-tick watch dial with a session counter (click the time to set minutes), and a stopwatch with laps |
+| 04 Commits | Your GitHub year as a stippled contribution field, streak, longest, this week, best day, and a ledger of recent commits across your repositories, private ones included. Click a commit to open it. |
+| 05 Sea | *Fish murmuration*, full height. Move the pointer through the school to part it. Speed, pause and restart. |
+
+**Keys** (while the sidebar has focus)
+
+| Where | Keys |
+| --- | --- |
+| Everywhere | `1`–`5` switch tab · `PgUp` `PgDn` cycle · `P` play/pause · `,` `.` previous/next · `Esc` close (or cancel an edit) |
+| Tasks | `N` new task · `←` `→` Open/Done · `[` `]` previous/next list |
+| Agenda | arrows move the day · `T` today · `N` new event · `V` events/tasks |
+| Focus | `Space`/`S` start/pause · `R` reset · `B` focus/break · `L` lap · `←` `→` pomodoro/stopwatch |
+| Commits | `R` refresh |
+| Sea | `Space` pause · `R` restart · `←` `→` speed |
+
+**IPC**
+
+```sh
+qs ipc call sidebarRight toggle          # as before
+qs ipc call sidebarRight openTab focus   # tasks | agenda | focus | commits | sea
+qs ipc call sidebarRight open            # or: close
+```
+
+The sidebar opens on the monitor you are focused on. Set `SIDEBAR_SCREEN=HDMI-A-1`
+to pin it to one output, and `SIDEBAR_STILL=1` to freeze the art on a single frame
+(saves battery).
+
+### Running it
+
+Needs Quickshell, plus:
+
+- Fonts: Geist, Geist Mono, Symbols Nerd Font, Weather Icons
+- `cava`, for the spectrum
+- `gh`, logged in, for the Commits tab
+- `python3` and the khal libraries (as before), for the calendar
+- `scripts/taskUtil`: build it once with `make -C scripts/taskUtil`
+
+To try it next to `main` without switching branches, use a worktree:
+
+```sh
+git worktree add ../quickshell-rework prototype/sidebar-rework
+make -C ../quickshell-rework/scripts/taskUtil
+qs -p ../quickshell-rework          # then: qs ipc -p ../quickshell-rework call sidebarRight toggle
+```
+
+### Cost
+
+The art only animates while you can see it. With the sidebar closed it uses no
+CPU, and `cava` isn't running. With it open, the masthead fish cost about a quarter
+of one core. The murmuration, on its own tab, costs about half of one, and the
+masthead fish pause while it runs.
+
+### Layout
+
+```
+shell.qml                     windows + IPC (countdown and linuxLogo unchanged)
+sidebarRight/
+  Theme.qml                   colours, type, motion (singleton)
+  Sidebar.qml                 masthead + player + tabs, keyboard routing
+  SlideIn.qml                 staggered entrance
+  components/                 Panel, Mono, Sans, Icon, Rule, TickButton, Segmented,
+                              StippleSlider, DotMeter, ScrambleText
+  modules/                    Masthead, NowPlaying, TasksPage, AgendaPage,
+                              FocusPage, CommitsPage, SeaPage
+  art/                        SpaceFish + Murmuration and their engines (Chaldea, 0BSD)
+scripts/
+  githubUtil/github_util.py   GitHub activity via gh, cached in ~/.cache/sidebar
+  cava/sidebar.conf           raw cava output for the spectrum
+  calendarUtil, taskUtil, weatherUtil   as before
+```
+
+### Credits
+
+*Fish in space* and *Fish murmuration* are adapted from
+[Chaldea](https://github.com/Aleph1-9012/Chaldea) (commit `21d4138`) under 0BSD;
+see `sidebarRight/art/LICENSE-chaldea`. The fish-in-space drawing was reworked to
+cache the spine and draw into reusable buffers, about three times faster. The
+murmuration thins its stippled echoes and paints the grain once.
+The Stipple Blade slider and the player's halftone idea are after Chaldea too.
+
+---
+
+The original sidebar, on `main`:
 
 ![demo](https://raw.githubusercontent.com/2005Andrei/quickshell-sidebar/refs/heads/main/screenshot.png)
 
-
 ![demo](https://raw.githubusercontent.com/2005Andrei/quickshell-sidebar/refs/heads/main/screenshot-2.png)
-
