@@ -1,21 +1,23 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import ".."
+import "../components"
 
+// Month grid + day agenda over khal's vdir calendars (scripts/calendarUtil).
+// Logic is the original CalendarView's; the drawing is new.
 Item {
     id: cal
 
-    property color colOnSurface: "#CDD6F4"
-    property color colSubtext: "#A6ADC8"
-    property color colLayer2: "#313244"
-    property color colPrimary: "#5d5fef"
-    property color colReminder: "#cba6f7"
-    property color colTask: "#89b4fa"
-    property color colDanger: "#f38ba8"
-    property color colModal: "#1c1c28"
+    readonly property color colOnSurface: Theme.paper
+    readonly property color colSubtext: Theme.mute
+    readonly property color colPrimary: Theme.accent
+    readonly property color colReminder: Theme.calm
+    readonly property color colTask: Theme.paper
+    readonly property color colDanger: Theme.bad
 
     signal taskToggled(string uid, bool completed)
 
@@ -39,12 +41,12 @@ Item {
     property string loadError: ""
 
     property var dayMarkers: ({})
-    property var agendaEvents: []  
-    property var agendaTasks: []   
+    property var agendaEvents: []
+    property var agendaTasks: []
     property int openTaskCount: 0
-    property int agendaView: 0     
+    property int agendaView: 0
     readonly property var agenda: agendaView === 0 ? agendaEvents : agendaTasks
-
+    readonly property int todayEventCount: events.filter(ev => eventOnDay(ev, today) && ev.kind !== "reminder").length
 
     function startOfDay(d) {
         return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -103,8 +105,13 @@ Item {
     }
 
     function handleKey(event) {
-        if (addDialog.open)
+        if (addDialog.open) {
+            if (event.key === Qt.Key_Escape) {
+                addDialog.open = false;
+                return true;
+            }
             return false;
+        }
         switch (event.key) {
         case Qt.Key_Left: selectDate(addDays(selectedDate, -1)); return true;
         case Qt.Key_Right: selectDate(addDays(selectedDate, 1)); return true;
@@ -383,69 +390,40 @@ Item {
     }
 
 
+    // ============================================================ layout
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
-        anchors.bottomMargin: 10
         spacing: 6
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 4
 
-            Text {
+            Sans {
                 text: cal.monthNames[cal.viewMonth]
-                font.pixelSize: 18
-                font.weight: Font.DemiBold
-                color: cal.colOnSurface
+                font.pixelSize: 20
+                font.weight: Font.Light
             }
-            Text {
+            Mono {
+                Layout.leftMargin: 6
                 text: cal.viewYear
-                font.pixelSize: 18
-                color: cal.colSubtext
+                color: Theme.faint
+                font.pixelSize: 11
             }
+            Item { Layout.fillWidth: true }
 
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Rectangle {
+            TickButton {
+                text: "Today"
                 visible: opacity > 0
                 opacity: (cal.viewYear !== cal.today.getFullYear() || cal.viewMonth !== cal.today.getMonth() || !cal.sameDay(cal.selectedDate, cal.today)) ? 1 : 0
-                implicitWidth: todayText.implicitWidth + 20
-                implicitHeight: 24
-                radius: 12
-                color: todayMouse.containsMouse ? Qt.alpha(cal.colPrimary, 0.25) : "transparent"
-                border.width: 1
-                border.color: Qt.alpha(cal.colPrimary, 0.7)
-
-                Text {
-                    id: todayText
-                    anchors.centerIn: parent
-                    text: "Today"
-                    font.pixelSize: 12
-                    color: cal.colOnSurface
-                }
-                MouseArea {
-                    id: todayMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: cal.selectDate(cal.today)
-                }
-                Behavior on opacity {
-                    NumberAnimation { duration: 150 }
-                }
-                Behavior on color {
-                    ColorAnimation { duration: 120 }
-                }
+                implicitHeight: 22
+                onClicked: cal.selectDate(cal.today)
+                Behavior on opacity { NumberAnimation { duration: Theme.fast } }
             }
-
-            IconButton {
+            TickButton {
                 visible: cal.syncConfigured
-                icon: "\uf021"
-                iconRotation: syncSpin.angle
+                glyph: String.fromCodePoint(0xF0450)
+                glyphRotation: syncSpin.angle
                 onClicked: cal.sync()
 
                 QtObject {
@@ -463,34 +441,31 @@ Item {
                     onRunningChanged: if (!running) syncSpin.angle = 0
                 }
             }
-
-            IconButton {
-                icon: ""
+            TickButton {
+                glyph: String.fromCodePoint(0xF0141)
                 onClicked: cal.showMonth(cal.viewYear, cal.viewMonth - 1)
             }
-            IconButton {
-                icon: ""
+            TickButton {
+                glyph: String.fromCodePoint(0xF0142)
                 onClicked: cal.showMonth(cal.viewYear, cal.viewMonth + 1)
             }
         }
 
         Row {
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.topMargin: 2
 
             Repeater {
-                model: ["M", "T", "W", "T", "F", "S", "S"]
+                model: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
-                Text {
+                Mono {
                     required property string modelData
                     required property int index
-                    width: (cal.width - 28) / 7
+                    width: cal.width / 7
                     horizontalAlignment: Text.AlignHCenter
                     text: modelData
-                    font.pixelSize: 11
-                    font.weight: Font.DemiBold
-                    color: cal.colSubtext
-                    opacity: index >= 5 ? 0.55 : 0.8
+                    font.pixelSize: 9
+                    color: index >= 5 ? Theme.ghost : Theme.faint
                 }
             }
         }
@@ -498,7 +473,7 @@ Item {
         Item {
             id: gridBox
             Layout.fillWidth: true
-            implicitHeight: 6 * 34
+            implicitHeight: 6 * 31
 
             WheelHandler {
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -517,27 +492,12 @@ Item {
                 anchors.fill: parent
                 columns: 7
 
-                transform: Translate {
-                    id: gridShift
-                }
+                transform: Translate { id: gridShift }
 
                 ParallelAnimation {
                     id: gridIntro
-                    NumberAnimation {
-                        id: gridSlide
-                        target: gridShift
-                        property: "x"
-                        to: 0
-                        duration: 260
-                        easing.type: Easing.OutCubic
-                    }
-                    NumberAnimation {
-                        target: dayGrid
-                        property: "opacity"
-                        from: 0.2
-                        to: 1
-                        duration: 220
-                    }
+                    NumberAnimation { id: gridSlide; target: gridShift; property: "x"; to: 0; duration: Theme.med; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: dayGrid; property: "opacity"; from: 0.2; to: 1; duration: 220 }
                 }
 
                 Repeater {
@@ -550,56 +510,50 @@ Item {
                         readonly property bool inMonth: day.getMonth() === cal.viewMonth
                         readonly property bool isToday: cal.sameDay(day, cal.today)
                         readonly property bool isSelected: cal.sameDay(day, cal.selectedDate)
+                        readonly property bool weekend: index % 7 >= 5
                         readonly property var markers: cal.dayMarkers[cal.ymd(day)] || []
 
                         width: dayGrid.width / 7
-                        height: 34
+                        height: 31
 
                         Rectangle {
-                            id: dayBubble
+                            id: bubble
                             anchors.centerIn: parent
-                            width: 30
-                            height: 30
-                            radius: 15
-                            color: cell.isToday ? cal.colPrimary : cell.isSelected ? Qt.alpha(cal.colPrimary, 0.18) : cellMouse.containsMouse ? Qt.alpha(cal.colLayer2, 0.9) : "transparent"
-                            border.width: cell.isSelected && !cell.isToday ? 1.5 : 0
-                            border.color: cal.colPrimary
-                            scale: cellMouse.pressed ? 0.88 : 1
-
-                            Behavior on color {
-                                ColorAnimation { duration: 120 }
-                            }
-                            Behavior on scale {
-                                NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
-                            }
+                            width: 34
+                            height: 27
+                            radius: 2
+                            color: cell.isToday ? Theme.accent : cellMouse.containsMouse ? Theme.hover : "transparent"
+                            border.width: cell.isSelected && !cell.isToday ? 1 : 0
+                            border.color: Theme.paper
+                            scale: cellMouse.pressed ? 0.9 : 1
+                            Behavior on color { ColorAnimation { duration: Theme.fast } }
+                            Behavior on scale { NumberAnimation { duration: 120 } }
                         }
 
-                        Text {
-                            anchors.centerIn: dayBubble
+                        Mono {
+                            anchors.centerIn: bubble
                             anchors.verticalCenterOffset: cell.markers.length > 0 ? -3 : 0
-                            text: cell.day.getDate()
-                            font.pixelSize: 13
+                            text: Theme.pad2(cell.day.getDate())
+                            caps: false
+                            font.pixelSize: 12
                             font.weight: cell.isToday || cell.isSelected ? Font.DemiBold : Font.Normal
-                            color: cell.isToday ? "white" : cal.colOnSurface
-                            opacity: cell.inMonth ? 1 : 0.3
+                            color: cell.isToday ? Theme.ink : !cell.inMonth ? Theme.ghost : cell.weekend ? Theme.mute : Theme.paper
                         }
 
                         Row {
-                            anchors.horizontalCenter: dayBubble.horizontalCenter
-                            anchors.bottom: dayBubble.bottom
-                            anchors.bottomMargin: 5
+                            anchors.horizontalCenter: bubble.horizontalCenter
+                            anchors.bottom: bubble.bottom
+                            anchors.bottomMargin: 4
                             spacing: 2
                             opacity: cell.inMonth ? 1 : 0.4
 
                             Repeater {
                                 model: cell.markers
-
                                 Rectangle {
                                     required property color modelData
-                                    width: 4
-                                    height: 4
-                                    radius: 2
-                                    color: cell.isToday ? "white" : modelData
+                                    width: 3
+                                    height: 3
+                                    color: cell.isToday ? Theme.ink : modelData
                                 }
                             }
                         }
@@ -620,149 +574,42 @@ Item {
             }
         }
 
-        Rectangle {
+        Rule {
             Layout.fillWidth: true
             Layout.topMargin: 4
-            implicitHeight: 1
-            color: cal.colLayer2
         }
 
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 4
+            spacing: 8
 
-            Text {
-                text: cal.dayTitle(cal.selectedDate)
-                font.pixelSize: 15
-                font.weight: Font.DemiBold
-                color: cal.colOnSurface
-            }
-            Text {
-                visible: text !== ""
-                text: cal.sameDay(cal.selectedDate, cal.today) || cal.sameDay(cal.selectedDate, cal.addDays(cal.today, 1)) || cal.sameDay(cal.selectedDate, cal.addDays(cal.today, -1)) ? cal.dayNames[cal.selectedDate.getDay()] + ", " + cal.selectedDate.getDate() + " " + cal.monthNames[cal.selectedDate.getMonth()].slice(0, 3) : ""
-                font.pixelSize: 12
-                color: cal.colSubtext
-                Layout.leftMargin: 4
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Item {
-                id: viewSwitch
-                implicitWidth: 2 * 76
-                implicitHeight: 26
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: cal.colLayer2
-                    opacity: 0.6
+            ColumnLayout {
+                spacing: 0
+                Sans {
+                    text: cal.dayTitle(cal.selectedDate)
+                    font.pixelSize: 16
                 }
-
-                Rectangle {
-                    width: parent.width / 2
-                    height: parent.height
-                    radius: height / 2
-                    x: cal.agendaView * parent.width / 2
-                    color: Qt.alpha(cal.colPrimary, 0.25)
-                    border.width: 1
-                    border.color: Qt.alpha(cal.colPrimary, 0.6)
-
-                    Behavior on x {
-                        NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-                    }
-                }
-
-                Row {
-                    anchors.fill: parent
-
-                    Repeater {
-                        model: [{ "label": "Events", "count": cal.agendaEvents.length }, { "label": "Tasks", "count": cal.openTaskCount }]
-
-                        Item {
-                            id: viewOption
-                            required property var modelData
-                            required property int index
-                            readonly property bool active: cal.agendaView === index
-
-                            width: viewSwitch.width / 2
-                            height: viewSwitch.height
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 5
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: viewOption.modelData.label
-                                    font.pixelSize: 12
-                                    font.weight: viewOption.active ? Font.DemiBold : Font.Normal
-                                    color: viewOption.active ? cal.colOnSurface : cal.colSubtext
-
-                                    Behavior on color {
-                                        ColorAnimation { duration: 200 }
-                                    }
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: viewOption.modelData.count > 0
-                                    text: viewOption.modelData.count
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
-                                    color: viewOption.active ? Qt.lighter(cal.colPrimary, 1.5) : cal.colSubtext
-                                    opacity: viewOption.active ? 1 : 0.7
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: cal.setAgendaView(viewOption.index)
-                            }
-                        }
-                    }
+                Mono {
+                    text: cal.dayNames[cal.selectedDate.getDay()].slice(0, 3) + " " + Theme.pad2(cal.selectedDate.getDate()) + "." + Theme.pad2(cal.selectedDate.getMonth() + 1)
+                    color: Theme.faint
                 }
             }
+            Item { Layout.fillWidth: true }
 
-            Rectangle {
-                Layout.leftMargin: 4
-                implicitWidth: 28
-                implicitHeight: 28
-                radius: 9
+            Segmented {
+                implicitWidth: 156
+                options: [{ "label": "Events", "count": cal.agendaEvents.length }, { "label": "Tasks", "count": cal.openTaskCount }]
+                currentIndex: cal.agendaView
+                onActivated: i => cal.setAgendaView(i)
+            }
+            TickButton {
+                glyph: String.fromCodePoint(0xF0415)
+                active: true
                 opacity: cal.agendaView === 0 ? 1 : 0
-                enabled: cal.agendaView === 0
-
-                Behavior on opacity {
-                    NumberAnimation { duration: 150 }
-                }
-                color: addMouse.containsMouse ? Qt.lighter(cal.colPrimary, 1.15) : cal.colPrimary
-                scale: addMouse.pressed ? 0.85 : 1
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 12
-                    height: 2
-                    radius: 1
-                    color: "white"
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 2
-                    height: 12
-                    radius: 1
-                    color: "white"
-                }
-                MouseArea {
-                    id: addMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: cal.openAddDialog()
-                }
-                Behavior on scale {
-                    NumberAnimation { duration: 120; easing.type: Easing.OutQuad }
-                }
+                enabledState: cal.agendaView === 0
+                onClicked: cal.openAddDialog()
+                Behavior on opacity { NumberAnimation { duration: Theme.fast } }
             }
         }
 
@@ -774,19 +621,18 @@ Item {
                 anchors.centerIn: parent
                 spacing: 6
                 visible: cal.loadedOnce && cal.agenda.length === 0
-                opacity: 0.8
 
-                Text {
+                Mono {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: cal.loadError !== "" ? "" : cal.agendaView === 0 ? "" : ""
-                    font.pixelSize: 20
-                    color: cal.colSubtext
+                    text: cal.loadError !== "" ? "err" : "00"
+                    font.pixelSize: 28
+                    color: Theme.ghost
                 }
-                Text {
+                Sans {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: cal.loadError !== "" ? cal.loadError : cal.agendaView === 0 ? "Nothing planned" : "No tasks for this day"
-                    font.pixelSize: 14
-                    color: "#757575"
+                    font.pixelSize: 13
+                    color: Theme.faint
                 }
             }
 
@@ -794,13 +640,9 @@ Item {
                 id: agendaList
                 anchors.fill: parent
                 clip: true
-                spacing: 2
                 model: cal.agenda
                 boundsBehavior: Flickable.StopAtBounds
-
-                transform: Translate {
-                    id: listShift
-                }
+                transform: Translate { id: listShift }
 
                 ParallelAnimation {
                     id: listSwap
@@ -816,215 +658,159 @@ Item {
 
                 ScrollBar.vertical: ScrollBar {
                     policy: ScrollBar.AsNeeded
+                    width: 3
+                    contentItem: Rectangle { color: Theme.lineStrong }
                 }
             }
         }
     }
 
-
-    component IconButton: Rectangle {
-        id: iconBtn
-        property string icon: ""
-        property real iconRotation: 0
-        signal clicked
-
-        implicitWidth: 26
-        implicitHeight: 26
-        radius: 13
-        color: iconMouse.containsMouse ? Qt.alpha(cal.colLayer2, 0.9) : "transparent"
-
-        Text {
-            anchors.centerIn: parent
-            text: iconBtn.icon
-            rotation: iconBtn.iconRotation
-            font.pixelSize: 11
-            color: iconMouse.containsMouse ? cal.colOnSurface : cal.colSubtext
-        }
-        MouseArea {
-            id: iconMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: iconBtn.clicked()
-        }
-        Behavior on color {
-            ColorAnimation { duration: 120 }
-        }
-    }
-
+    // ============================================================ rows
     component AgendaRow: Item {
         id: row
         required property var modelData
         required property int index
         readonly property string type: modelData.type
 
-        width: ListView.view ? ListView.view.width : 0
-        height: type === "header" ? 26 : 42
+        width: ListView.view ? ListView.view.width - 6 : 0
+        height: type === "header" ? 28 : 44
 
-        HoverHandler {
-            id: rowHover
-        }
+        HoverHandler { id: rowHover }
 
         RowLayout {
             visible: row.type === "header"
             anchors.fill: parent
-            anchors.topMargin: row.index === 0 ? 0 : 6
-            spacing: 7
+            anchors.topMargin: row.index === 0 ? 0 : 8
+            spacing: 8
 
-            Text {
-                text: row.modelData.icon || ""
-                font.pixelSize: 11
-                color: cal.colTask
-            }
-            Text {
+            Mono {
                 text: row.modelData.text || ""
-                font.pixelSize: 11
-                font.weight: Font.Bold
-                font.capitalization: Font.AllUppercase
-                color: cal.colSubtext
-                Layout.fillWidth: true
+                color: Theme.mute
             }
+            Rule { Layout.fillWidth: true }
         }
 
         Rectangle {
             visible: row.type !== "header"
             anchors.fill: parent
-            radius: 8
-            color: rowHover.hovered ? Qt.alpha(cal.colLayer2, 0.55) : "transparent"
-            Behavior on color {
-                ColorAnimation { duration: 120 }
+            color: rowHover.hovered ? Theme.hover : "transparent"
+            Behavior on color { ColorAnimation { duration: Theme.fast } }
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Theme.line
             }
         }
 
         RowLayout {
             visible: row.type !== "header"
             anchors.fill: parent
-            anchors.leftMargin: 6
+            anchors.leftMargin: 4
             anchors.rightMargin: 4
             spacing: 10
-            opacity: row.modelData.past ? 0.5 : 1
+            opacity: row.modelData.past ? 0.45 : 1
 
             Item {
-                implicitWidth: 18
+                implicitWidth: 16
                 implicitHeight: 30
 
                 Rectangle {
                     visible: row.type === "event"
                     anchors.centerIn: parent
-                    width: 4
-                    height: 28
-                    radius: 2
-                    color: row.modelData.color || cal.colPrimary
+                    width: 2
+                    height: 30
+                    color: row.modelData.color || Theme.accent
                 }
-                Text {
+                Icon {
                     visible: row.type === "reminder"
                     anchors.centerIn: parent
-                    text: ""
-                    font.pixelSize: 14
-                    color: cal.colReminder
+                    glyph: String.fromCodePoint(0xF009C)
+                    color: Theme.calm
                 }
                 Rectangle {
-                    id: taskCheck
                     visible: row.type === "task"
                     anchors.centerIn: parent
-                    width: 18
-                    height: 18
-                    radius: 9
-                    color: row.modelData.completed ? cal.colPrimary : (checkMouse.containsMouse ? Qt.alpha(cal.colPrimary, 0.2) : "transparent")
-                    border.width: 2
-                    border.color: row.modelData.completed || checkMouse.containsMouse ? cal.colPrimary : "#8f90a6"
+                    width: 14
+                    height: 14
+                    radius: 2
+                    color: row.modelData.completed ? Theme.accent : checkMouse.containsMouse ? Theme.accentSoft : "transparent"
+                    border.width: 1
+                    border.color: row.modelData.completed || checkMouse.containsMouse ? Theme.accent : Theme.lineStrong
                     scale: checkMouse.pressed ? 0.85 : 1
 
-                    Text {
+                    Icon {
                         anchors.centerIn: parent
-                        text: ""
-                        font.pixelSize: 9
-                        color: "white"
+                        glyph: String.fromCodePoint(0xF012C)
+                        font.pixelSize: 11
+                        color: Theme.ink
                         visible: row.modelData.completed === true
                     }
                     MouseArea {
                         id: checkMouse
                         anchors.fill: parent
-                        anchors.margins: -6
+                        anchors.margins: -8
                         enabled: row.type === "task"
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: cal.toggleTask(row.modelData.uid)
                     }
-                    Behavior on color {
-                        ColorAnimation { duration: 150 }
-                    }
-                    Behavior on scale {
-                        NumberAnimation { duration: 120 }
-                    }
+                    Behavior on color { ColorAnimation { duration: Theme.fast } }
+                    Behavior on scale { NumberAnimation { duration: 120 } }
                 }
             }
 
             Column {
                 visible: row.type === "event" || row.type === "reminder"
-                Layout.preferredWidth: 42
+                Layout.preferredWidth: 44
                 spacing: 1
 
-                Text {
+                Mono {
                     text: row.modelData.time || ""
-                    font.pixelSize: row.modelData.time === "All day" ? 11 : 13
-                    font.weight: Font.Medium
-                    color: cal.colOnSurface
+                    caps: row.modelData.time === "All day"
+                    font.pixelSize: row.modelData.time === "All day" ? 9 : 12
+                    color: Theme.paper
                 }
-                Text {
+                Mono {
                     visible: text !== ""
                     text: row.modelData.until || ""
-                    font.pixelSize: 11
-                    color: cal.colSubtext
+                    caps: false
+                    color: Theme.faint
                 }
             }
 
             Column {
                 Layout.fillWidth: true
-                spacing: 1
+                spacing: 2
 
-                Text {
+                Sans {
                     width: parent.width
                     text: row.modelData.title || ""
                     elide: Text.ElideRight
-                    font.pixelSize: 14
                     font.strikeout: row.modelData.completed === true
-                    color: row.modelData.completed === true ? "#8f90a6" : cal.colOnSurface
+                    color: row.modelData.completed === true ? Theme.faint : Theme.paper
                 }
-                Text {
+                Mono {
                     width: parent.width
                     visible: text !== ""
                     text: row.modelData.sub || ""
                     elide: Text.ElideRight
-                    font.pixelSize: 11
-                    color: cal.colSubtext
+                    font.pixelSize: 9
+                    color: Theme.faint
                 }
             }
 
-            Rectangle {
+            TickButton {
                 visible: (row.type === "event" || row.type === "reminder") && row.modelData.writable === true
-                implicitWidth: 26
-                implicitHeight: 26
-                radius: 8
+                implicitWidth: 24
+                implicitHeight: 24
+                glyph: String.fromCodePoint(0xF0A7A)
+                glyphSize: 12
+                tint: Theme.bad
                 opacity: rowHover.hovered ? 1 : 0
-                color: delMouse.containsMouse ? Qt.alpha(cal.colDanger, 0.15) : "transparent"
-
-                Text {
-                    anchors.centerIn: parent
-                    text: ""
-                    font.pixelSize: 13
-                    color: delMouse.containsMouse ? cal.colDanger : "#8f90a6"
-                }
-                MouseArea {
-                    id: delMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: cal.deleteEvent(row.modelData.uid)
-                }
-                Behavior on opacity {
-                    NumberAnimation { duration: 150 }
-                }
+                onClicked: cal.deleteEvent(row.modelData.uid)
+                Behavior on opacity { NumberAnimation { duration: Theme.fast } }
             }
         }
     }
@@ -1033,23 +819,21 @@ Item {
         id: chip
         property string text: ""
         property bool selected: false
-        property color accent: cal.colPrimary
+        property color accent: Theme.accent
         signal clicked
 
         implicitWidth: chipText.implicitWidth + 18
-        implicitHeight: 26
-        radius: 13
-        color: selected ? Qt.alpha(accent, 0.25) : chipMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+        implicitHeight: 24
+        radius: Theme.radius
+        color: selected ? Qt.alpha(accent, 0.16) : chipMouse.containsMouse ? Theme.hover : "transparent"
         border.width: 1
-        border.color: selected ? Qt.alpha(accent, 0.8) : Qt.rgba(1, 1, 1, 0.1)
+        border.color: selected ? accent : Theme.line
 
-        Text {
+        Mono {
             id: chipText
             anchors.centerIn: parent
             text: chip.text
-            font.pixelSize: 12
-            font.weight: chip.selected ? Font.DemiBold : Font.Normal
-            color: chip.selected ? cal.colOnSurface : cal.colSubtext
+            color: chip.selected ? Theme.paper : Theme.mute
         }
         MouseArea {
             id: chipMouse
@@ -1058,34 +842,29 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: chip.clicked()
         }
-        Behavior on color {
-            ColorAnimation { duration: 120 }
-        }
-        Behavior on border.color {
-            ColorAnimation { duration: 120 }
-        }
+        Behavior on color { ColorAnimation { duration: Theme.fast } }
+        Behavior on border.color { ColorAnimation { duration: Theme.fast } }
     }
 
     component DialogField: TextField {
-        color: "white"
-        font.pixelSize: 15
-        padding: 10
-        leftPadding: 13
-        placeholderTextColor: "#6c7086"
+        color: Theme.paper
+        font.family: Theme.sans
+        font.pixelSize: 14
+        padding: 9
+        leftPadding: 12
+        placeholderTextColor: Theme.faint
         selectByMouse: true
         background: Rectangle {
-            radius: 12
+            radius: Theme.radius
             implicitHeight: 30
             color: "transparent"
-            border.color: parent.activeFocus ? Qt.alpha(cal.colPrimary, 0.8) : Qt.rgba(1, 1, 1, 0.08)
-            border.width: 2
-            Behavior on border.color {
-                ColorAnimation { duration: 150 }
-            }
+            border.width: 1
+            border.color: parent.activeFocus ? Theme.accent : Theme.line
+            Behavior on border.color { ColorAnimation { duration: Theme.fast } }
         }
     }
 
-
+    // ============================================================ add dialog
     Item {
         id: addDialog
 
@@ -1113,6 +892,7 @@ Item {
         }
 
         anchors.fill: parent
+        anchors.margins: -Theme.pad
         z: 999
         visible: opacity > 0
         opacity: open ? 1 : 0
@@ -1120,14 +900,11 @@ Item {
 
         Keys.onEscapePressed: open = false
 
-        Behavior on opacity {
-            NumberAnimation { duration: 150; easing.type: Easing.OutQuad }
-        }
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
 
         Rectangle {
             anchors.fill: parent
-            radius: 15
-            color: "#80000000"
+            color: Qt.rgba(0.02, 0.02, 0.024, 0.86)
 
             MouseArea {
                 anchors.fill: parent
@@ -1135,22 +912,17 @@ Item {
             }
         }
 
-        Rectangle {
+        Panel {
             id: dialogBox
             anchors.centerIn: parent
-            width: Math.min(parent.width - 24, 420)
+            width: parent.width - 28
             implicitHeight: dialogCol.implicitHeight + 32
-            color: cal.colModal
-            radius: 8
+            color: Theme.raised
+            label: "NEW // " + (addDialog.isReminder ? "REMINDER" : "EVENT")
             scale: addDialog.open ? 1 : 0.96
+            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-            Behavior on scale {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-            }
+            MouseArea { anchors.fill: parent }
 
             ColumnLayout {
                 id: dialogCol
@@ -1163,14 +935,12 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
 
-                    Label {
+                    Sans {
                         text: addDialog.isReminder ? "New reminder" : "New event"
                         font.pixelSize: 18
-                        font.bold: true
-                        color: "white"
+                        font.weight: Font.Light
                         Layout.fillWidth: true
                     }
-
                     Chip {
                         text: "Event"
                         selected: !addDialog.isReminder
@@ -1178,7 +948,7 @@ Item {
                     }
                     Chip {
                         text: "Reminder"
-                        accent: cal.colReminder
+                        accent: Theme.calm
                         selected: addDialog.isReminder
                         onClicked: addDialog.isReminder = true
                     }
@@ -1193,50 +963,47 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 4
 
-                    IconButton {
-                        icon: ""
+                    TickButton {
+                        glyph: String.fromCodePoint(0xF0141)
                         onClicked: addDialog.date = cal.addDays(addDialog.date, -1)
                     }
-                    Text {
-                        Layout.preferredWidth: 86
+                    Mono {
+                        Layout.preferredWidth: 84
                         horizontalAlignment: Text.AlignHCenter
-                        text: cal.dayNames[addDialog.date.getDay()].slice(0, 3) + " " + addDialog.date.getDate() + " " + cal.monthNames[addDialog.date.getMonth()].slice(0, 3)
-                        font.pixelSize: 13
-                        font.weight: Font.Medium
-                        color: cal.colOnSurface
+                        text: cal.dayNames[addDialog.date.getDay()].slice(0, 3) + " " + Theme.pad2(addDialog.date.getDate()) + " " + cal.monthNames[addDialog.date.getMonth()].slice(0, 3)
+                        color: Theme.paper
                     }
-                    IconButton {
-                        icon: ""
+                    TickButton {
+                        glyph: String.fromCodePoint(0xF0142)
                         onClicked: addDialog.date = cal.addDays(addDialog.date, 1)
                     }
 
-                    Item {
-                        Layout.fillWidth: true
-                    }
+                    Item { Layout.fillWidth: true }
 
                     DialogField {
                         id: startInput
                         visible: addDialog.isReminder || !addDialog.allDay
-                        Layout.preferredWidth: 66
-                        font.pixelSize: 14
-                        leftPadding: 10
+                        Layout.preferredWidth: 62
+                        font.family: Theme.mono
+                        font.pixelSize: 13
+                        leftPadding: 8
                         horizontalAlignment: Text.AlignHCenter
                         inputMask: "99:99"
                         onAccepted: if (addDialog.canAdd) cal.submitAdd()
                     }
-                    Text {
+                    Mono {
                         visible: !addDialog.isReminder && !addDialog.allDay
                         text: "–"
-                        color: cal.colSubtext
                     }
                     DialogField {
                         id: endInput
                         visible: !addDialog.isReminder && !addDialog.allDay
-                        Layout.preferredWidth: 66
-                        font.pixelSize: 14
-                        leftPadding: 10
+                        Layout.preferredWidth: 62
+                        font.family: Theme.mono
+                        font.pixelSize: 13
+                        leftPadding: 8
                         horizontalAlignment: Text.AlignHCenter
                         inputMask: "99:99"
                         onAccepted: if (addDialog.canAdd) cal.submitAdd()
@@ -1254,12 +1021,11 @@ Item {
                     Layout.fillWidth: true
                     spacing: 6
 
-                    Text {
-                        height: 26
+                    Mono {
+                        height: 24
                         verticalAlignment: Text.AlignVCenter
-                        text: "  Notify"
-                        font.pixelSize: 12
-                        color: cal.colSubtext
+                        text: "Notify"
+                        color: Theme.faint
                         rightPadding: 4
                     }
 
@@ -1285,7 +1051,7 @@ Item {
 
                         Chip {
                             required property var modelData
-                            text: "●  " + modelData.name
+                            text: "■ " + modelData.name
                             accent: modelData.color
                             selected: addDialog.calendarName === modelData.name
                             onClicked: addDialog.calendarName = modelData.name
@@ -1295,45 +1061,20 @@ Item {
 
                 RowLayout {
                     Layout.alignment: Qt.AlignRight
-                    spacing: 10
+                    spacing: 8
 
-                    DialogButton {
+                    TickButton {
                         text: "Cancel"
                         onClicked: addDialog.open = false
                     }
-                    DialogButton {
+                    TickButton {
                         text: "Add"
-                        enabled: addDialog.canAdd
+                        active: addDialog.canAdd
+                        enabledState: addDialog.canAdd
                         onClicked: cal.submitAdd()
                     }
                 }
             }
-        }
-    }
-
-    component DialogButton: Button {
-        id: dbtn
-        flat: true
-        padding: 10
-        implicitWidth: 80
-        hoverEnabled: true
-        scale: hovered ? 1.05 : 1
-        opacity: enabled ? 1 : 0.4
-
-        contentItem: Text {
-            text: dbtn.text
-            color: "white"
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-        background: Rectangle {
-            radius: 15
-            color: "transparent"
-            border.color: cal.colPrimary
-            border.width: dbtn.hovered ? 1 : 0.5
-        }
-        Behavior on scale {
-            NumberAnimation { duration: 200; easing.type: Easing.OutBack }
         }
     }
 }

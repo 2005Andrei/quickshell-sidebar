@@ -77,13 +77,24 @@ ShellRoot {
     PanelWindow {
         id: sidebarRight
 
-        implicitWidth: 450
+        property bool isVisible: false
+        // opens on the monitor you are working on; SIDEBAR_SCREEN=<output> pins it
+        property var target: null
+
+        function open() {
+            const pinned = Quickshell.env("SIDEBAR_SCREEN");
+            const name = pinned || (Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : "");
+            const match = Quickshell.screens.find(s => s.name === name);
+            if (match && !visible)
+                target = match;
+            isVisible = true;
+        }
+
+        screen: target
+        implicitWidth: 460
         focusable: true
         color: "transparent"
-        property bool isVisible: false
-        visible: isVisible || animation.running
-        // pick up anything synced (vdirsyncer) or added elsewhere since last time
-        onIsVisibleChanged: if (isVisible) bottomGroup.refreshCalendar()
+        visible: isVisible || fade.running
 
         anchors {
             top: true
@@ -94,70 +105,38 @@ ShellRoot {
         IpcHandler {
             target: "sidebarRight"
             function toggle(): void {
-                sidebarRight.isVisible = !sidebarRight.isVisible;
+                if (sidebarRight.isVisible)
+                    sidebarRight.isVisible = false;
+                else
+                    sidebarRight.open();
+            }
+            function open(): void {
+                sidebarRight.open();
+            }
+            function close(): void {
+                sidebarRight.isVisible = false;
+            }
+            // qs ipc call sidebarRight openTab focus   (tasks|agenda|focus|commits|sea)
+            function openTab(tab: string): void {
+                sidebarRight.open();
+                sidebarContent.selectKey(tab);
             }
         }
 
-
-        Item {
-            Layout.rightMargin: 10
-            Layout.topMargin: 10
-            Layout.bottomMargin: 10
-
+        Sidebar {
+            id: sidebarContent
             anchors.fill: parent
-
-            // Escape closes the sidebar (children only accept it while a dialog/edit is open)
-            Keys.onEscapePressed: sidebarRight.isVisible = false
-
-            opacity: sidebarRight.isVisible ? 1.0 : 0.0
+            anchors.margins: 10
+            anchors.leftMargin: 0
+            shown: sidebarRight.isVisible
+            opacity: sidebarRight.isVisible ? 1 : 0
+            onCloseRequested: sidebarRight.isVisible = false
 
             Behavior on opacity {
                 NumberAnimation {
-                    id: animation
-                    duration: 200
-                    easing.type: Easing.InOutQuad
-                }
-            }
-
-            // WlrLayershell.layer: WlrLayer.Overlay
-
-            Rectangle {
-                id: sidebarBg
-                anchors.fill: parent
-                radius: 15
-                color: "transparent"
-                clip: true
-            }
-
-            ColumnLayout {
-                id: bigRow
-                anchors.fill: parent
-                implicitHeight: parent.height
-                implicitWidth: parent.width - 10
-                spacing: 10
-
-                TopGroup {
-                    transform: SlideIn { shown: sidebarRight.isVisible; delay: 0 }
-                    Layout.alignment: Qt.AlignTop
-                    Layout.fillHeight: true
-                    Layout.fillWidth: true
-                }
-
-                CenterGroup {
-                    id: centerGroup
-                    transform: SlideIn { shown: sidebarRight.isVisible; delay: 40 }
-                    Layout.alignment: Qt.AlignCenter
-                    Layout.fillHeight: true
-                    Layout.fillWidth: true
-                }
-
-                BottomGroup {
-                    id: bottomGroup
-                    transform: SlideIn { shown: sidebarRight.isVisible; delay: 80 }
-                    onTaskToggled: (uid, completed) => centerGroup.setTaskDone(uid, completed)
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.fillHeight: true
-                    Layout.fillWidth: true
+                    id: fade
+                    duration: 220
+                    easing.type: Easing.OutCubic
                 }
             }
         }
