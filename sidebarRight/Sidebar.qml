@@ -299,9 +299,6 @@ Item {
                         id: tasks
                         anchors.fill: parent
                         active: sidebar.shown && sidebar.current === 0
-                        musicPlaying: nowPlaying.playing
-                        bass: nowPlaying.bass
-                        treble: nowPlaying.treble
                     }
                 }
                 PageSlot {
@@ -328,6 +325,9 @@ Item {
                         id: sea
                         anchors.fill: parent
                         active: sidebar.shown && sidebar.current === 4
+                        musicPlaying: nowPlaying.playing
+                        bass: nowPlaying.bass
+                        treble: nowPlaying.treble
                     }
                 }
             }

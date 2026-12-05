@@ -45,11 +45,11 @@ another and their corner ticks draw in. Closing fades it out.
 
 | Tab | What it does |
 | --- | --- |
-| 01 Tasks | Your `sync-tasks` lists as a ledger: list picker, Open/Done, and the same pop, burst, strike and fly-to-Done animation as before. A **+** in the corner (or `N`) opens a composer. The two fish swim along the bottom. An empty list shows the *resonance sculpture*, a wire ring that moves with your music: bass squeezes it, treble ripples the rim. With nothing playing, it turns slowly |
+| 01 Tasks | Your `sync-tasks` lists as a ledger: list picker, Open/Done, and the same pop, burst, strike and fly-to-Done animation as before. A **+** in the corner (or `N`) opens a composer. The two fish swim along the bottom |
 | 02 Agenda | The khal/vdirsyncer calendar: month grid, events, reminders, tasks for the day, add dialog, sync, notifications |
 | 03 Focus | A pomodoro on a sixty-tick watch dial with a session counter (click the time to set minutes), and a stopwatch with laps |
 | 04 Commits | Your GitHub year as a stippled contribution field, streak, longest, this week, best day, and a ledger of recent commits across your repositories, private ones included. Click a commit to open it. |
-| 05 Sea | *Fish murmuration*, full height. Move the pointer through the school to part it. Speed, pause and restart. |
+| 05 Sea | A small gallery under the sea; pick a piece at the top (remembered). **School**: the fish murmuration, move through it to part it. **Turtle**: a sea turtle painted in watercolour dabs; click to call it, click it to startle it. **Ring**: the resonance sculpture, which moves with your music (bass squeezes it, treble ripples the rim). **Specimen**: a ribbed creature that follows the pointer; click to send a ripple down its spine. **Sea fan**: a fractal coral swaying in the current; the bass makes it breathe, the pointer pushes the water. Speed, pause and restart for all of them |
 
 **Keys** (while the sidebar has focus)
 
@@ -60,7 +60,7 @@ another and their corner ticks draw in. Closing fades it out.
 | Agenda | arrows move the day · `T` today · `N` new event · `V` events/tasks |
 | Focus | `Space`/`S` start/pause · `R` reset · `B` focus/break · `L` lap · `←` `→` pomodoro/stopwatch |
 | Commits | `R` refresh |
-| Sea | `Space` pause · `R` restart · `←` `→` speed |
+| Sea | `←` `→` piece · `↑` `↓` speed · `Space` pause · `R` restart |
 
 **IPC**
 
@@ -123,8 +123,8 @@ The art only animates while you can see it. With the sidebar closed it uses no
 CPU, and `cava` isn't running. With it open, each pair of fish costs up to a
 quarter of one core while it is on screen (on the Tasks tab, and behind the clock
 if you turn them on). The murmuration, on its own tab, costs about half of one,
-and the masthead fish pause while it runs. The resonance ring
-is cheap, and only runs while the task list is empty and on screen.
+and the masthead fish pause while it runs. Only the chosen Sea piece exists at a
+time. The turtle is painted once and then only moved, so it costs almost nothing.
 
 ### Layout
 
@@ -133,12 +133,13 @@ shell.qml                     windows + IPC (countdown and linuxLogo unchanged)
 sidebarRight/
   Theme.qml                   colours, type, motion (singleton)
   Sidebar.qml                 masthead + player + tabs, keyboard routing
-  Settings.qml                remembered preferences (fish on/off), in Quickshell's state dir
+  Settings.qml                remembered preferences (fish on/off, sea piece), in Quickshell's state dir
   components/                 Panel, Mono, Sans, Icon, Rule, TickButton, Segmented,
                               StippleSlider, DotMeter, ScrambleText
   modules/                    Masthead, NowPlaying, TasksPage, AgendaPage,
                               FocusPage, CommitsPage, SeaPage, SpotifySearch
-  art/                        SpaceFish, Murmuration, Resonance and their engines (Chaldea, 0BSD)
+  art/                        SpaceFish, Murmuration, Resonance, Specimen engines (Chaldea, 0BSD);
+                              Turtle + TurtlePaint, SeaFanEngine (original); EngineCanvas host
 scripts/
   githubUtil/github_util.py   GitHub activity via gh, cached in ~/.cache/sidebar
   spotifyUtil/spotify_search.py   Spotify catalogue search (client credentials)
@@ -148,14 +149,21 @@ scripts/
 
 ### Credits
 
-*Fish in space*, *Fish murmuration* and the *Resonance sculpture* are adapted from
+*Fish in space*, *Fish murmuration*, the *Resonance sculpture* and the *Specimen
+chamber* are adapted from
 [Chaldea](https://github.com/Aleph1-9012/Chaldea) (commit `21d4138`) under 0BSD;
 see `sidebarRight/art/LICENSE-chaldea`. The fish-in-space drawing was reworked to
 cache the spine and draw into reusable buffers, about three times faster. The
 murmuration thins its stippled echoes and paints the grain once.
 The resonance sculpture listens to the real music (bass and treble from `cava`)
 in place of the original's silent demo beat.
+The specimen chamber batches its dots and stands up in tall frames.
 The Stipple Blade slider and the player's halftone idea are after Chaldea too.
+
+The sea turtle is inspired by Chaldea's, but it is drawn from scratch in code:
+simple shapes filled with dabs. Chaldea's turtle traces a reference image whose
+distribution rights aren't recorded, so none of that artwork is used here. The
+sea fan is original too.
 
 ---
 

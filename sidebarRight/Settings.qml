@@ -12,6 +12,8 @@ Singleton {
     property alias mastheadFish: adapter.mastheadFish
     // the two fish along the bottom of the Tasks tab
     property alias tasksFish: adapter.tasksFish
+    // which piece the Sea tab shows: school | turtle | ring | specimen | fan
+    property alias seaPiece: adapter.seaPiece
 
     FileView {
         path: Quickshell.statePath("sidebar.json")
@@ -28,6 +30,7 @@ Singleton {
             id: adapter
             property bool mastheadFish: false
             property bool tasksFish: true
+            property string seaPiece: "school"
         }
     }
 }

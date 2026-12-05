@@ -9,6 +9,8 @@ Item {
     id: root
 
     property bool active: true
+    property bool paused: false
+    property real speed: 1
     // from NowPlaying: music is playing, and its bass / treble (0..1)
     property bool live: false
     property real bass: 0
@@ -18,7 +20,7 @@ Item {
     property int rows: 15
     property var engine: null
     property real lastTick: 0
-    readonly property bool running: active && visible && engine !== null && width > 1 && height > 1
+    readonly property bool running: active && !paused && visible && engine !== null && width > 1 && height > 1
 
     function configure() {
         if (engine)
@@ -56,7 +58,7 @@ Item {
             if (!root.engine || width < 2 || height < 2)
                 return;
             const now = Date.now();
-            const elapsed = root.running ? Math.max(0, (now - root.lastTick) / 1000) : 0;
+            const elapsed = root.running ? Math.max(0, (now - root.lastTick) / 1000) * root.speed : 0;
             root.lastTick = now;
             const ctx = getContext("2d");
             ctx.reset();
