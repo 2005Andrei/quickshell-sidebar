@@ -37,7 +37,8 @@ another and their corner ticks draw in. Closing fades it out.
 - Shuffle, previous, play/pause, next and loop
 - System volume (PipeWire) on a stippled slider, with mute
 - Switch between players when several are open; offers to open Spotify when nothing plays
-- **Swipe** sideways (two fingers on the touchpad, drag, the marks on the bottom edge, or `/`)
+- **Swipe** sideways (two fingers on the touchpad, drag, the search button next to the
+  player switch, the marks on the bottom edge, or `/`)
   to **search Spotify**: type, then click a song (or press Enter for the top one) and it
   plays in the Spotify app. See *Spotify search* below.
 

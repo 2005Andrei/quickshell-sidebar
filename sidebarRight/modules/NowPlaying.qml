@@ -178,6 +178,10 @@ Panel {
                 text: "Open Spotify"
                 onClicked: Quickshell.execDetached(["spotify"])
             }
+            TickButton {
+                glyph: String.fromCodePoint(0xF0349)
+                onClicked: root.showPage(1)
+            }
         }
 
         // ------------------------------------------------------------ player
@@ -225,6 +229,14 @@ Panel {
                     glyph: String.fromCodePoint(0xF04E1)
                     glyphSize: 11
                     onClicked: root.cyclePlayer()
+                }
+                // over to the search page (also: swipe, or /)
+                TickButton {
+                    implicitWidth: 22
+                    implicitHeight: 18
+                    glyph: String.fromCodePoint(0xF0349)
+                    glyphSize: 11
+                    onClicked: root.showPage(1)
                 }
             }
 
