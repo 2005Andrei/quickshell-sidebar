@@ -27,7 +27,17 @@ Item {
     ]
     readonly property var pages: [tasks, agenda, focusPage, commits, sea]
 
+    // corner ticks and catalogue labels draw in once the cards have landed
+    property real ticks: 0
+
     signal closeRequested()
+
+    SequentialAnimation {
+        id: ticksIn
+        PropertyAction { target: sidebar; property: "ticks"; value: 0 }
+        PauseAnimation { duration: 560 }
+        NumberAnimation { target: sidebar; property: "ticks"; to: 1; duration: 420; easing.type: Easing.OutCubic }
+    }
 
     function select(i) {
         const n = tabs.length;
@@ -56,6 +66,7 @@ Item {
 
     onShownChanged: {
         if (shown) {
+            ticksIn.restart();
             agenda.refresh();
             tasks.refresh();
             masthead.replay();
@@ -107,7 +118,8 @@ Item {
             active: sidebar.shown
             // the sea tab has its own school; let these two rest meanwhile
             artActive: sidebar.shown && sidebar.tabs[sidebar.current].key !== "sea"
-            transform: SlideIn { shown: sidebar.shown; delay: 0 }
+            drawn: sidebar.ticks
+            transform: SlideIn { shown: sidebar.shown; delay: 40 }
         }
 
         NowPlaying {
@@ -115,7 +127,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
             active: sidebar.shown
-            transform: SlideIn { shown: sidebar.shown; delay: 45 }
+            drawn: sidebar.ticks
+            transform: SlideIn { shown: sidebar.shown; delay: 110 }
         }
 
         Panel {
@@ -123,7 +136,8 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             label: "NR-03 // " + sidebar.tabs[sidebar.current].key
-            transform: SlideIn { shown: sidebar.shown; delay: 90 }
+            drawn: sidebar.ticks
+            transform: SlideIn { shown: sidebar.shown; delay: 180 }
 
             // ------------------------------------------------ tab header
             Item {

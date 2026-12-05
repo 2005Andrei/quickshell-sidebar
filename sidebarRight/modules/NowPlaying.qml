@@ -29,7 +29,7 @@ Panel {
     property real position: 0
 
     label: "NR-02 // AUDIO"
-    implicitHeight: player ? 218 : 52
+    implicitHeight: player ? playerColumn.implicitHeight + 22 : 52
     clip: true
 
     Behavior on implicitHeight { NumberAnimation { duration: Theme.slow; easing.type: Easing.OutCubic } }
@@ -100,10 +100,12 @@ Panel {
 
     // ------------------------------------------------------------ player
     ColumnLayout {
-        anchors.fill: parent
+        id: playerColumn
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         anchors.margins: Theme.pad
         anchors.topMargin: 12
-        anchors.bottomMargin: 10
         visible: !!root.player
         spacing: 10
 

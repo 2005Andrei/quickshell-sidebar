@@ -16,6 +16,10 @@ with small technical labels (`NR-02 // AUDIO`) and registration ticks on the
 cards. The look and the two fish pieces come from the
 [Chaldea](https://chaldea.vercel.app/) widget library for Quickshell.
 
+**Opening:** a vermilion edge sweeps in from the side of the screen and wipes the
+sidebar into view behind it. The three cards follow in a stagger, and their
+corner ticks draw in last. Closing slides it back out quickly.
+
 **Masthead**
 
 - A large thin clock, a sixty-tick seconds ruler, the date and a decoding greeting
@@ -76,12 +80,17 @@ Needs Quickshell, plus:
 - `python3` and the khal libraries (as before), for the calendar
 - `scripts/taskUtil`: build it once with `make -C scripts/taskUtil`
 
+Quickshell must run on Wayland. If your session exports `QT_QPA_PLATFORM=xcb`
+(common on NVIDIA setups), start it with `QT_QPA_PLATFORM=wayland`. Otherwise
+the sidebar opens as an ordinary centred window instead of docking to the edge.
+
 To try it next to `main` without switching branches, use a worktree:
 
 ```sh
 git worktree add ../quickshell-rework prototype/sidebar-rework
 make -C ../quickshell-rework/scripts/taskUtil
-qs -p ../quickshell-rework          # then: qs ipc -p ../quickshell-rework call sidebarRight toggle
+QT_QPA_PLATFORM=wayland qs -p ../quickshell-rework
+QT_QPA_PLATFORM=wayland qs ipc -p ../quickshell-rework call sidebarRight toggle
 ```
 
 ### Cost
