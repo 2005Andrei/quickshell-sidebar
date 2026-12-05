@@ -90,10 +90,8 @@ ShellRoot {
             isVisible = true;
         }
 
-        // 0 -> 1 as the sidebar wipes in from the screen edge
+        // 0 -> 1: the whole sidebar's opacity; the cards inside fade up in turn
         property real reveal: 0
-        // the vermilion leading edge, visible while it travels
-        property real edge: 0
 
         screen: target
         implicitWidth: 460
@@ -117,17 +115,22 @@ ShellRoot {
             bottom: true
         }
 
-        SequentialAnimation {
+        NumberAnimation {
             id: openAnim
-            PropertyAction { target: sidebarRight; property: "edge"; value: 1 }
-            NumberAnimation { target: sidebarRight; property: "reveal"; to: 1; duration: 620; easing.type: Easing.OutQuart }
-            NumberAnimation { target: sidebarRight; property: "edge"; to: 0; duration: 380; easing.type: Easing.OutQuad }
+            target: sidebarRight
+            property: "reveal"
+            to: 1
+            duration: 360
+            easing.type: Easing.OutQuad
         }
 
-        ParallelAnimation {
+        NumberAnimation {
             id: closeAnim
-            NumberAnimation { target: sidebarRight; property: "reveal"; to: 0; duration: 260; easing.type: Easing.InCubic }
-            NumberAnimation { target: sidebarRight; property: "edge"; to: 0; duration: 120 }
+            target: sidebarRight
+            property: "reveal"
+            to: 0
+            duration: 220
+            easing.type: Easing.InQuad
         }
 
         IpcHandler {
@@ -151,52 +154,14 @@ ShellRoot {
             }
         }
 
-        // everything left of the travelling edge is clipped away
-        Item {
-            id: wipe
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.right: parent.right
-            width: sidebarRight.width * sidebarRight.reveal
-            clip: true
-
-            Sidebar {
-                id: sidebarContent
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.margins: 10
-                width: sidebarRight.width - 10
-                shown: sidebarRight.isVisible
-                opacity: Math.min(1, sidebarRight.reveal * 1.4)
-                onCloseRequested: sidebarRight.isVisible = false
-            }
-        }
-
-        // the leading edge: a vermilion hairline with a soft glow behind it
-        Rectangle {
-            x: wipe.x - width
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.topMargin: 10
-            anchors.bottomMargin: 10
-            width: 28
-            opacity: sidebarRight.edge * 0.5
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 1.0; color: Qt.alpha(Theme.accent, 0.35) }
-            }
-        }
-        Rectangle {
-            x: wipe.x - 1
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.topMargin: 10
-            anchors.bottomMargin: 10
-            width: 2
-            color: Theme.accent
-            opacity: sidebarRight.edge
+        Sidebar {
+            id: sidebarContent
+            anchors.fill: parent
+            anchors.margins: 10
+            anchors.leftMargin: 0
+            shown: sidebarRight.isVisible
+            opacity: sidebarRight.reveal
+            onCloseRequested: sidebarRight.isVisible = false
         }
     }
     PanelWindow {

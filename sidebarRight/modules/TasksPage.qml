@@ -6,9 +6,11 @@ import Quickshell
 import Quickshell.Io
 import ".."
 import "../components"
+import "../art"
 
 // Task lists backed by scripts/taskUtil/sync-tasks (~/.local/share/tasks).
-// A ledger: hairline rows, square checks, an inline composer at the bottom.
+// A ledger: hairline rows, square checks, and a + in the corner that opens a
+// composer. The two fish from the masthead swim along the bottom.
 Item {
     id: page
 
@@ -21,6 +23,21 @@ Item {
     property int view: 0            // 0 open, 1 done
     property int openCount: 0
     property int doneCount: 0
+    // the sidebar is open on this tab
+    property bool active: false
+    // the composer is open (the + in the corner was pressed, or N)
+    property bool composing: false
+
+    function openComposer() {
+        composing = true;
+        composer.forceActiveFocus();
+    }
+
+    function closeComposer() {
+        composer.text = "";
+        composing = false;
+        page.forceActiveFocus();
+    }
 
     // ------------------------------------------------------------ data
     function refresh() {
@@ -137,8 +154,7 @@ Item {
     function handleKey(event) {
         if (composer.activeFocus) {
             if (event.key === Qt.Key_Escape) {
-                composer.text = "";
-                page.forceActiveFocus();
+                closeComposer();
                 return true;
             }
             return false;
@@ -146,7 +162,7 @@ Item {
         switch (event.key) {
         case Qt.Key_N:
         case Qt.Key_A:
-            composer.forceActiveFocus();
+            openComposer();
             return true;
         case Qt.Key_Left:
             setView(0);
@@ -288,11 +304,54 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
+            // the fish, low and quiet, under the list
+            Item {
+                id: shoal
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: -Theme.pad + 1
+                anchors.rightMargin: -Theme.pad + 1
+                height: Math.min(parent.height * 0.45, 170)
+                opacity: Settings.tasksFish ? 1 : 0
+                visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: Theme.slow } }
+
+                SpaceFish {
+                    anchors.fill: parent
+                    active: page.active && Theme.artMotion && Settings.tasksFish
+                    detail: 0.7
+                    fps: 24
+                    stars: false
+                    tint: Theme.subtext1
+                    opacity: 0.5
+                }
+                // fade them out toward the list
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: parent.height * 0.6
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Theme.crust }
+                        GradientStop { position: 1.0; color: Qt.alpha(Theme.crust, 0) }
+                    }
+                }
+            }
+
             Column {
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: -50
                 spacing: 8
                 visible: (page.view === 0 ? page.openCount : page.doneCount) === 0
                 opacity: 0.9
+
+                AsciiSea {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    running: page.active && Theme.artMotion
+                }
+                Item { width: 1; height: 6 }
 
                 Mono {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -314,6 +373,8 @@ Item {
                 clip: true
                 model: todoModel
                 boundsBehavior: Flickable.StopAtBounds
+                // room for the + in the corner
+                bottomMargin: 44
                 transform: Translate { id: listShift }
 
                 ParallelAnimation {
@@ -344,52 +405,96 @@ Item {
             }
         }
 
-        // composer
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 36
-            color: composer.activeFocus ? Qt.rgba(1, 1, 1, 0.025) : "transparent"
-            border.width: 1
-            border.color: composer.activeFocus ? Theme.lineStrong : Theme.line
-            radius: Theme.radius
+    }
 
-            Rectangle {
-                width: 2
-                height: parent.height
-                color: Theme.accent
-                opacity: composer.activeFocus ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+    // ------------------------------------------------------------ add a task
+    // A square + in the bottom corner. Pressed (or N), it opens leftward into a
+    // one-line composer; Enter adds and stays open for the next, Esc or
+    // clicking away closes it.
+    Rectangle {
+        id: adderBox
+        z: 50
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 2
+        height: 36
+        width: page.composing ? page.width : 36
+        radius: Theme.radius
+        color: page.composing ? Theme.crust : plusMouse.containsMouse ? Theme.accentSoft : Qt.alpha(Theme.crust, 0.85)
+        border.width: 1
+        border.color: page.composing ? Theme.lineStrong : plusMouse.containsMouse ? Theme.accent : Theme.line
+        clip: true
+
+        Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+        Behavior on color { ColorAnimation { duration: Theme.fast } }
+        Behavior on border.color { ColorAnimation { duration: Theme.fast } }
+
+        // accent edge while typing
+        Rectangle {
+            width: 2
+            height: parent.height
+            color: Theme.accent
+            opacity: page.composing ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+        }
+
+        TextField {
+            id: composer
+            anchors.left: parent.left
+            anchors.right: hint.left
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 14
+            anchors.rightMargin: 8
+            enabled: page.composing
+            opacity: page.composing ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 200 } }
+            background: null
+            padding: 0
+            color: Theme.paper
+            font.family: Theme.sans
+            font.pixelSize: 14
+            placeholderText: page.lists.length ? "New task in " + (page.lists.find(l => l.uid === page.listUid) || { "name": "" }).name.replace(/\.tl$/, "") : "No task lists found"
+            placeholderTextColor: Theme.faint
+            selectByMouse: true
+            onAccepted: page.addTask()
+            onActiveFocusChanged: if (!activeFocus && page.composing && text.trim() === "") page.composing = false
+        }
+
+        Mono {
+            id: hint
+            anchors.right: plus.left
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            visible: page.composing
+            opacity: composer.text.trim().length > 0 ? 1 : 0.0
+            Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+            text: "↵ add"
+            color: Theme.accent
+            caps: false
+        }
+
+        Item {
+            id: plus
+            anchors.right: parent.right
+            width: 36
+            height: 36
+
+            Icon {
+                anchors.centerIn: parent
+                glyph: String.fromCodePoint(0xF0415)
+                font.pixelSize: 16
+                color: page.composing ? Theme.mute : plusMouse.containsMouse ? Theme.accent : Theme.paper
+                rotation: page.composing ? 45 : 0
+                Behavior on rotation { NumberAnimation { duration: 320; easing.type: Easing.OutBack } }
+                Behavior on color { ColorAnimation { duration: Theme.fast } }
             }
 
-            RowLayout {
+            MouseArea {
+                id: plusMouse
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 10
-                spacing: 10
-
-                Icon {
-                    glyph: String.fromCodePoint(0xF0415)
-                    color: composer.activeFocus ? Theme.accent : Theme.faint
-                }
-                TextField {
-                    id: composer
-                    Layout.fillWidth: true
-                    background: null
-                    padding: 0
-                    color: Theme.paper
-                    font.family: Theme.sans
-                    font.pixelSize: 14
-                    placeholderText: page.lists.length ? "New task in " + (page.lists.find(l => l.uid === page.listUid) || { "name": "" }).name + "   ·   N" : "No task lists found"
-                    placeholderTextColor: Theme.faint
-                    selectByMouse: true
-                    onAccepted: page.addTask()
-                }
-                Mono {
-                    visible: composer.text.trim().length > 0
-                    text: "↵ add"
-                    color: Theme.accent
-                    caps: false
-                }
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: page.composing ? page.closeComposer() : page.openComposer()
             }
         }
     }

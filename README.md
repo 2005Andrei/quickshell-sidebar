@@ -11,14 +11,14 @@ Mainly inspired by end-4 dotfiles, but also other rices I've seen on reddit.
 
 ## The rework
 
-Ink on near-black, warm paper text, hairline rules and one vermilion accent,
-with small technical labels (`NR-02 // AUDIO`) and registration ticks on the
-cards. The look and the two fish pieces come from the
-[Chaldea](https://chaldea.vercel.app/) widget library for Quickshell.
+[Catppuccin Mocha](https://catppuccin.com/palette), matched to the bar: crust
+cards, hairline rules, and one lavender accent. Pinks and blues come from the
+dusk-over-the-sea wallpaper. Registration ticks in the card corners and the two
+fish pieces come from the [Chaldea](https://chaldea.vercel.app/) widget library
+for Quickshell.
 
-**Opening:** a vermilion edge sweeps in from the side of the screen and wipes the
-sidebar into view behind it. The three cards follow in a stagger, and their
-corner ticks draw in last. Closing slides it back out quickly.
+**Opening:** the sidebar fades in, then the three cards light up one after
+another and their corner ticks draw in. Closing fades it out.
 
 **Masthead**
 
@@ -26,7 +26,8 @@ corner ticks draw in last. Closing slides it back out quickly.
 - Weather from the existing `weatherUtil` cache
 - New York, Frankfurt and Bangkok clocks with a day/night mark
 - CPU, memory and battery as dot meters, plus uptime
-- *Fish in space*: two skeletal, dotted fish drifting behind it all. Click to send them darting.
+- *Fish in space*: two skeletal, dotted fish that can drift behind it all. They're off by
+  default: turn them on with the small fish at the top right, or `F`. The choice is remembered.
 
 **Now playing** (any MPRIS player: Spotify, browsers, mpv…)
 
@@ -41,7 +42,7 @@ corner ticks draw in last. Closing slides it back out quickly.
 
 | Tab | What it does |
 | --- | --- |
-| 01 Tasks | Your `sync-tasks` lists as a ledger: list picker, Open/Done, inline composer (`N`), and the same pop, burst, strike and fly-to-Done animation as before |
+| 01 Tasks | Your `sync-tasks` lists as a ledger: list picker, Open/Done, and the same pop, burst, strike and fly-to-Done animation as before. A **+** in the corner (or `N`) opens a composer. The two fish swim along the bottom, and an empty list shows an ASCII view of the sea that drifts |
 | 02 Agenda | The khal/vdirsyncer calendar: month grid, events, reminders, tasks for the day, add dialog, sync, notifications |
 | 03 Focus | A pomodoro on a sixty-tick watch dial with a session counter (click the time to set minutes), and a stopwatch with laps |
 | 04 Commits | Your GitHub year as a stippled contribution field, streak, longest, this week, best day, and a ledger of recent commits across your repositories, private ones included. Click a commit to open it. |
@@ -51,7 +52,7 @@ corner ticks draw in last. Closing slides it back out quickly.
 
 | Where | Keys |
 | --- | --- |
-| Everywhere | `1`–`5` switch tab · `PgUp` `PgDn` cycle · `P` play/pause · `,` `.` previous/next · `Esc` close (or cancel an edit) |
+| Everywhere | `1`–`5` switch tab · `PgUp` `PgDn` cycle · `P` play/pause · `,` `.` previous/next · `F` fish behind the clock · `Esc` close (or cancel an edit) |
 | Tasks | `N` new task · `←` `→` Open/Done · `[` `]` previous/next list |
 | Agenda | arrows move the day · `T` today · `N` new event · `V` events/tasks |
 | Focus | `Space`/`S` start/pause · `R` reset · `B` focus/break · `L` lap · `←` `→` pomodoro/stopwatch |
@@ -96,9 +97,10 @@ QT_QPA_PLATFORM=wayland qs ipc -p ../quickshell-rework call sidebarRight toggle
 ### Cost
 
 The art only animates while you can see it. With the sidebar closed it uses no
-CPU, and `cava` isn't running. With it open, the masthead fish cost about a quarter
-of one core. The murmuration, on its own tab, costs about half of one, and the
-masthead fish pause while it runs.
+CPU, and `cava` isn't running. With it open, each pair of fish costs up to a
+quarter of one core while it is on screen (on the Tasks tab, and behind the clock
+if you turn them on). The murmuration, on its own tab, costs about half of one,
+and the masthead fish pause while it runs. The ASCII sea redraws twice a second.
 
 ### Layout
 
@@ -107,9 +109,9 @@ shell.qml                     windows + IPC (countdown and linuxLogo unchanged)
 sidebarRight/
   Theme.qml                   colours, type, motion (singleton)
   Sidebar.qml                 masthead + player + tabs, keyboard routing
-  SlideIn.qml                 staggered entrance
+  Settings.qml                remembered preferences (fish on/off), in Quickshell's state dir
   components/                 Panel, Mono, Sans, Icon, Rule, TickButton, Segmented,
-                              StippleSlider, DotMeter, ScrambleText
+                              StippleSlider, DotMeter, ScrambleText, AsciiSea
   modules/                    Masthead, NowPlaying, TasksPage, AgendaPage,
                               FocusPage, CommitsPage, SeaPage
   art/                        SpaceFish + Murmuration and their engines (Chaldea, 0BSD)

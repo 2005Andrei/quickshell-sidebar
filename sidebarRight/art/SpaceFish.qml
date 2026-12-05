@@ -1,4 +1,5 @@
 import QtQuick
+import ".."
 import "SpaceFishEngine.js" as Art
 
 // Two skeletal, dotted fish drifting through the dark (Chaldea "Fish in space").
@@ -10,13 +11,16 @@ Item {
     property real detail: 0.8
     property bool trails: true
     property int fps: 30
+    property color tint: Theme.text
+    property color starTint: Theme.lavender
+    property bool stars: true
     property var engine: null
     property real lastTick: 0
     readonly property bool running: active && visible && engine !== null && width > 1 && height > 1
 
     function configure() {
         if (engine)
-            engine.configure({ "detail": detail, "trails": trails, "clear": true });
+            engine.configure({ "detail": detail, "trails": trails, "clear": true, "tint": Theme.rgb(tint), "starTint": Theme.rgb(starTint), "stars": stars });
     }
 
     function gather() {
@@ -34,6 +38,8 @@ Item {
     }
     onDetailChanged: configure()
     onTrailsChanged: configure()
+    onTintChanged: configure()
+    onStarsChanged: configure()
 
     Timer {
         interval: Math.round(1000 / root.fps)

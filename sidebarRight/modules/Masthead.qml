@@ -16,8 +16,6 @@ Panel {
     property bool artActive: active
     property date now: new Date()
 
-    label: "NR-01 // " + Qt.formatDate(now, "dd.MM.yy")
-
     function greeting() {
         const h = now.getHours();
         const part = h < 5 ? "Still up" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -65,10 +63,12 @@ Panel {
         SpaceFish {
             id: fish
             anchors.fill: parent
-            active: root.artActive && Theme.artMotion
+            active: root.artActive && Theme.artMotion && Settings.mastheadFish
+            visible: opacity > 0.01
             detail: 0.8
             fps: 24
-            opacity: 0.78
+            opacity: Settings.mastheadFish ? 0.78 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.slow; easing.type: Easing.InOutQuad } }
         }
 
         // keep the type legible where it sits over the fish
@@ -76,8 +76,8 @@ Panel {
             anchors.fill: parent
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Qt.rgba(0.02, 0.02, 0.024, 0.55) }
-                GradientStop { position: 0.55; color: Qt.rgba(0.02, 0.02, 0.024, 0.0) }
+                GradientStop { position: 0.0; color: Qt.alpha(Theme.crust, 0.55) }
+                GradientStop { position: 0.55; color: Qt.alpha(Theme.crust, 0.0) }
             }
         }
         Rectangle {
@@ -86,8 +86,8 @@ Panel {
             anchors.bottom: parent.bottom
             height: 92
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(0.02, 0.02, 0.024, 0.0) }
-                GradientStop { position: 0.45; color: Qt.rgba(0.02, 0.02, 0.024, 0.82) }
+                GradientStop { position: 0.0; color: Qt.alpha(Theme.crust, 0.0) }
+                GradientStop { position: 0.45; color: Qt.alpha(Theme.crust, 0.82) }
             }
         }
     }
@@ -126,6 +126,23 @@ Panel {
             Mono {
                 text: "WK " + Theme.pad2(root.weekNumber(root.now)) + "  ·  D" + String(root.dayOfYear(root.now)).padStart(3, "0")
                 color: Theme.faint
+            }
+            // show or hide the fish behind the clock (also: F)
+            Icon {
+                Layout.leftMargin: 8
+                glyph: String.fromCodePoint(0xF023A)
+                font.pixelSize: 13
+                color: Settings.mastheadFish ? Theme.accent : fishToggle.containsMouse ? Theme.paper : Theme.ghost
+                Behavior on color { ColorAnimation { duration: Theme.fast } }
+
+                MouseArea {
+                    id: fishToggle
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Settings.mastheadFish = !Settings.mastheadFish
+                }
             }
         }
 

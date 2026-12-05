@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Mpris
+import "."
 import "components"
 import "modules"
 
@@ -10,6 +11,7 @@ import "modules"
 // Keys (sidebar focused):
 //   1-5 / PgUp PgDn   switch tab        Esc   close (or cancel an edit)
 //   P , .             play/pause, prev, next
+//   F                 fish behind the clock on/off
 //   per tab: Tasks N [ ] <- ->  ·  Agenda arrows T N V  ·  Focus Space R B L
 //            Commits R  ·  Sea Space R <- ->
 Item {
@@ -27,16 +29,32 @@ Item {
     ]
     readonly property var pages: [tasks, agenda, focusPage, commits, sea]
 
-    // corner ticks and catalogue labels draw in once the cards have landed
+    // corner ticks and catalogue labels draw in once the cards have faded up
     property real ticks: 0
 
     signal closeRequested()
 
-    SequentialAnimation {
-        id: ticksIn
-        PropertyAction { target: sidebar; property: "ticks"; value: 0 }
-        PauseAnimation { duration: 560 }
-        NumberAnimation { target: sidebar; property: "ticks"; to: 1; duration: 420; easing.type: Easing.OutCubic }
+    // Opening: the three cards fade up one after another, like lights coming on,
+    // then their corner ticks draw in. No movement, only light.
+    ParallelAnimation {
+        id: fadeIn
+        SequentialAnimation {
+            PropertyAction { targets: [masthead, nowPlaying, main]; property: "opacity"; value: 0 }
+            PropertyAction { target: sidebar; property: "ticks"; value: 0 }
+            NumberAnimation { target: masthead; property: "opacity"; to: 1; duration: 620; easing.type: Easing.OutQuad }
+        }
+        SequentialAnimation {
+            PauseAnimation { duration: 140 }
+            NumberAnimation { target: nowPlaying; property: "opacity"; to: 1; duration: 620; easing.type: Easing.OutQuad }
+        }
+        SequentialAnimation {
+            PauseAnimation { duration: 280 }
+            NumberAnimation { target: main; property: "opacity"; to: 1; duration: 620; easing.type: Easing.OutQuad }
+        }
+        SequentialAnimation {
+            PauseAnimation { duration: 620 }
+            NumberAnimation { target: sidebar; property: "ticks"; to: 1; duration: 480; easing.type: Easing.OutCubic }
+        }
     }
 
     function select(i) {
@@ -66,7 +84,7 @@ Item {
 
     onShownChanged: {
         if (shown) {
-            ticksIn.restart();
+            fadeIn.restart();
             agenda.refresh();
             tasks.refresh();
             masthead.replay();
@@ -95,6 +113,8 @@ Item {
             select(current + 1);
         } else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_Backtab) {
             select(current - 1);
+        } else if (event.key === Qt.Key_F) {
+            Settings.mastheadFish = !Settings.mastheadFish;
         } else if (event.key === Qt.Key_P) {
             nowPlaying.togglePlaying();
         } else if (event.key === Qt.Key_Period) {
@@ -119,7 +139,6 @@ Item {
             // the sea tab has its own school; let these two rest meanwhile
             artActive: sidebar.shown && sidebar.tabs[sidebar.current].key !== "sea"
             drawn: sidebar.ticks
-            transform: SlideIn { shown: sidebar.shown; delay: 40 }
         }
 
         NowPlaying {
@@ -128,16 +147,13 @@ Item {
             Layout.preferredHeight: implicitHeight
             active: sidebar.shown
             drawn: sidebar.ticks
-            transform: SlideIn { shown: sidebar.shown; delay: 110 }
         }
 
         Panel {
             id: main
             Layout.fillWidth: true
             Layout.fillHeight: true
-            label: "NR-03 // " + sidebar.tabs[sidebar.current].key
             drawn: sidebar.ticks
-            transform: SlideIn { shown: sidebar.shown; delay: 180 }
 
             // ------------------------------------------------ tab header
             Item {
@@ -273,7 +289,7 @@ Item {
                 anchors.topMargin: tabBar.height + 26
                 clip: false
 
-                PageSlot { index: 0; TasksPage { id: tasks; anchors.fill: parent } }
+                PageSlot { index: 0; TasksPage { id: tasks; anchors.fill: parent; active: sidebar.shown && sidebar.current === 0 } }
                 PageSlot {
                     index: 1
                     AgendaPage {

@@ -21,7 +21,7 @@ Rectangle {
     implicitHeight: 28
     radius: Theme.radius
     opacity: enabledState ? 1 : 0.35
-    color: active ? Theme.accent : mouse.pressed ? Qt.rgba(1, 1, 1, 0.09) : hovered ? Theme.hover : "transparent"
+    color: active ? Theme.accent : mouse.pressed ? Qt.alpha(Theme.paper, 0.09) : hovered ? Theme.hover : "transparent"
     border.width: text !== "" ? 1 : 0
     border.color: active ? Theme.accent : hovered ? Theme.lineStrong : Theme.line
     scale: mouse.pressed ? 0.92 : 1

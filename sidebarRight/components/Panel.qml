@@ -1,8 +1,8 @@
 import QtQuick
 import ".."
 
-// A card: square-ish, hairline frame, and vermilion registration ticks in two
-// opposite corners. `label` prints a tiny catalogue number on the top rule.
+// A card: square-ish, hairline frame, and accent registration ticks in two
+// opposite corners. `label` prints a small catalogue number on the top rule.
 Rectangle {
     id: panel
 
@@ -36,8 +36,8 @@ Rectangle {
             id: tag
             anchors.centerIn: parent
             text: panel.label
-            font.pixelSize: 8
-            color: Theme.faint
+            font.pixelSize: 9
+            color: Theme.overlay1
         }
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 // Adapted from Chaldea "Tsugumori / Fish in space" (github.com/Aleph1-9012/Chaldea, 21d4138), 0BSD.
-// Sidebar changes: optional transparent background (design.clear).
+// Sidebar changes: optional transparent background (design.clear) and a tint
+// for stars and fish (options.tint / options.starTint as "r,g,b").
 // The original school simulation and skeletal drawing are shared by HTML and QML.
 function createArtEngine() {
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -370,15 +371,15 @@ function createArtEngine() {
 
         ctx.save();
         if (!options.clear) {
-            ctx.fillStyle = '#050607';
+            ctx.fillStyle = '#11111b';
             ctx.fillRect(0, 0, width, height);
         }
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        for (let i = 0; i < Math.round(76 * detail); i++) {
+        for (let i = 0; i < (options.stars === false ? 0 : Math.round(76 * detail)); i++) {
             const x = rand(i + 2) * width, y = rand(i + 192) * height;
-            ctx.fillStyle = `rgba(195,204,211,${.055 + rand(i + 64) * .22})`;
+            ctx.fillStyle = `rgba(${options.starTint || '195,204,211'},${.055 + rand(i + 64) * .22})`;
             const r = .35 + rand(i + 710) * .6;
             ctx.fillRect(x, y, r, r);
         }
@@ -387,7 +388,7 @@ function createArtEngine() {
             for (const fish of school.fish)
                 for (const point of fish.trail) {
                     const life = 1 - (t - point.time) / 1.2;
-                    ctx.fillStyle = `rgba(208,221,222,${.16 * life * life})`;
+                    ctx.fillStyle = `rgba(${options.tint || '208,221,222'},${.16 * life * life})`;
                     ctx.beginPath();
                     ctx.arc(point.x, point.y, .65 * life, 0, TAU);
                     ctx.fill();
@@ -433,7 +434,7 @@ function createArtEngine() {
                     return;
 
                 if (!dotted) {
-                    ctx.strokeStyle = `rgba(224,231,232,${Math.min(1, opacity * 2)})`;
+                    ctx.strokeStyle = `rgba(${options.tint || '224,231,232'},${Math.min(1, opacity * 2)})`;
                     ctx.lineWidth = lineWidth * lineScale;
                     ctx.beginPath();
                     ctx.moveTo(BX[0], BY[0]);
@@ -444,7 +445,7 @@ function createArtEngine() {
                     ctx.stroke();
                 }
 
-                ctx.fillStyle = `rgba(235,239,237,${Math.min(1, opacity * 3)})`;
+                ctx.fillStyle = `rgba(${options.tint || '235,239,237'},${Math.min(1, opacity * 3)})`;
                 ctx.beginPath();
 
                 for (let i = 0; i < count; i += dotted ? 1 : 3) {
@@ -595,7 +596,7 @@ function createArtEngine() {
                     return;
                 }
 
-                ctx.strokeStyle = `rgba(208,221,222,${.3 * (1 - age / .8)})`;
+                ctx.strokeStyle = `rgba(${design.tint || '208,221,222'},${.3 * (1 - age / .8)})`;
                 ctx.lineWidth = .8;
                 ctx.beginPath();
                 ctx.arc(cue.x, cue.y, 5 + age * 12, 0, Math.PI * 2);

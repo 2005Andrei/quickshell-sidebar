@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 // Adapted from Chaldea "Fish murmuration" (github.com/Aleph1-9012/Chaldea, 21d4138), 0BSD.
-// Sidebar changes: ink background matches Theme.ink; grain is drawn once by the host.
+// Sidebar changes: ink background matches Theme.ink; colours follow scene.tint ("r,g,b"); grain is drawn once by the host.
 // Canvas geometry shared by HTML and Qt Quick. No media or image samples are drawn.
 function randomSource(seed) {
     return function () {
@@ -200,7 +200,7 @@ function drawFish(ctx, scene, fish, phase, dotted) {
     ctx.beginPath();
 
     if (dotted) {
-        ctx.fillStyle = 'rgba(244,246,241,' + (.26 + depth * .58) + ')';
+        ctx.fillStyle = 'rgba(' + (scene.tint || '244,246,241') + ',' + (.26 + depth * .58) + ')';
 
         for (const point of fish.dots) {
             const size = point[2] * (.82 + depth * .18) / length;
@@ -221,7 +221,7 @@ function drawFish(ctx, scene, fish, phase, dotted) {
     ctx.fill();
 
     if (!dotted) {
-        ctx.fillStyle = '#111111';
+        ctx.fillStyle = '#11111b';
         ctx.beginPath();
         ctx.arc(.38, bentY(.38, -.025, bend, wave, thickness), .006, 0, Math.PI * 2);
         ctx.arc(.22, bentY(.22, .005, bend, wave, thickness), .012, 0, Math.PI * 2);
@@ -240,7 +240,7 @@ function drawFish(ctx, scene, fish, phase, dotted) {
 function draw(ctx, scene, width, height) {
     ctx.save();
     if (!scene.clear) {
-        ctx.fillStyle = '#050506';
+        ctx.fillStyle = '#11111b';
         ctx.fillRect(0, 0, width, height);
     }
     const scale = Math.min(width / 720, height / 954);
@@ -256,7 +256,7 @@ function draw(ctx, scene, width, height) {
     }
     for (const fish of scene.ghosts) drawFish(ctx, scene, fish, 0, true);
 
-    ctx.fillStyle = '#f5f7f2';
+    ctx.fillStyle = 'rgb(' + (scene.tint || '245,247,242') + ')';
 
     // Some stippled fish coalesce as they circulate, matching the growing white
     // school in the reference without storing or playing back animation frames.

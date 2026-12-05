@@ -904,7 +904,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0.02, 0.02, 0.024, 0.86)
+            color: Qt.alpha(Theme.crust, 0.86)
 
             MouseArea {
                 anchors.fill: parent

@@ -28,7 +28,6 @@ Panel {
     readonly property bool canSeek: !!player && player.canSeek && player.positionSupported && length > 0
     property real position: 0
 
-    label: "NR-02 // AUDIO"
     implicitHeight: player ? playerColumn.implicitHeight + 22 : 52
     clip: true
 
@@ -319,7 +318,7 @@ Panel {
                     ctx.drawImage(src, 0, 0, n, n);
                     const px = ctx.getImageData(0, 0, n, n).data;
                     ctx.clearRect(0, 0, width, height);
-                    ctx.fillStyle = "#ece8e1";
+                    ctx.fillStyle = Theme.css(Theme.paper);
                     ctx.beginPath();
                     for (let y = 0; y < n; y++) {
                         for (let x = 0; x < n; x++) {
@@ -336,7 +335,7 @@ Panel {
                     ctx.fill();
                 } else {
                     // no art: a quiet dotted target
-                    ctx.fillStyle = "#38332f";
+                    ctx.fillStyle = Theme.css(Theme.ghost);
                     ctx.beginPath();
                     for (let y = 0; y < n; y++)
                         for (let x = 0; x < n; x++) {
@@ -388,7 +387,7 @@ Panel {
                     const lit = Math.round(v * spec.rows);
                     for (let r = 0; r < spec.rows; r++) {
                         const on = r < lit;
-                        ctx.fillStyle = on ? (r === lit - 1 && v > 0.8 ? "#e2452b" : "#ece8e1") : "#262223";
+                        ctx.fillStyle = on ? (r === lit - 1 && v > 0.8 ? Theme.css(Theme.dusk) : Theme.css(Theme.mix(Theme.accent, Theme.paper, r / (spec.rows - 1)))) : Theme.css(Theme.line);
                         ctx.fillRect(c * colW + (colW - d) / 2, height - (r + 1) * rowH + (rowH - d) / 2, d, d);
                     }
                 }
@@ -396,7 +395,7 @@ Panel {
         }
     }
 
-    // a ruler of hairlines; the played part is paper, the playhead vermilion
+    // a ruler of hairlines; the played part is text, the playhead the accent
     component Seek: Item {
         id: seek
 

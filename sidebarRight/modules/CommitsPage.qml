@@ -216,14 +216,14 @@ Item {
                         const cx = col * c + c / 2, cy = row * c + c / 2;
                         const isToday = i === n - 1;
                         if (lv === 0)
-                            ctx.fillStyle = "#38332f";
+                            ctx.fillStyle = Theme.css(Theme.ghost);
                         else
-                            ctx.fillStyle = "rgba(236,232,225," + alpha[lv] + ")";
+                            ctx.fillStyle = Theme.css(Theme.accent, alpha[lv]);
                         if (isToday && lv > 0)
-                            ctx.fillStyle = "#e2452b";
+                            ctx.fillStyle = Theme.css(Theme.dusk);
                         ctx.fillRect(cx - s / 2, cy - s / 2, s, s);
                         if (isToday || i === page.hovered) {
-                            ctx.strokeStyle = i === page.hovered ? "#ece8e1" : "#e2452b";
+                            ctx.strokeStyle = i === page.hovered ? Theme.css(Theme.paper) : Theme.css(Theme.dusk);
                             ctx.lineWidth = 1;
                             ctx.strokeRect(Math.round(cx - c / 2) + 0.5, Math.round(cy - c / 2) + 0.5, Math.round(c) - 1, Math.round(c) - 1);
                         }

@@ -2,33 +2,78 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// One place for the whole look. Ink on near-black, warm paper text, hairline
-// rules and a single vermilion accent (after the Chaldea widget library).
+// One place for the whole look: Catppuccin Mocha, set to match the bar
+// (crust pills, subtext highlight) and the dusk-over-the-sea wallpaper.
+// Hairline rules and one lavender accent; the rest of the palette is here too.
 Singleton {
     id: theme
 
+    // catppuccin mocha
+    readonly property color rosewater: "#f5e0dc"
+    readonly property color flamingo: "#f2cdcd"
+    readonly property color pink: "#f5c2e7"
+    readonly property color mauve: "#cba6f7"
+    readonly property color red: "#f38ba8"
+    readonly property color maroon: "#eba0ac"
+    readonly property color peach: "#fab387"
+    readonly property color yellow: "#f9e2af"
+    readonly property color green: "#a6e3a1"
+    readonly property color teal: "#94e2d5"
+    readonly property color sky: "#89dceb"
+    readonly property color sapphire: "#74c7ec"
+    readonly property color blue: "#89b4fa"
+    readonly property color lavender: "#b4befe"
+    readonly property color text: "#cdd6f4"
+    readonly property color subtext1: "#bac2de"
+    readonly property color subtext0: "#a6adc8"
+    readonly property color overlay2: "#9399b2"
+    readonly property color overlay1: "#7f849c"
+    readonly property color overlay0: "#6c7086"
+    readonly property color surface2: "#585b70"
+    readonly property color surface1: "#45475a"
+    readonly property color surface0: "#313244"
+    readonly property color base: "#1e1e2e"
+    readonly property color mantle: "#181825"
+    readonly property color crust: "#11111b"
+
     // surfaces
-    readonly property color ink: "#050506"
-    readonly property color card: Qt.rgba(10 / 255, 10 / 255, 11 / 255, 0.94)
-    readonly property color raised: "#141315"
-    readonly property color hover: Qt.rgba(1, 1, 1, 0.045)
+    readonly property color ink: crust
+    readonly property color card: Qt.alpha(crust, 0.93)
+    readonly property color raised: surface0
+    readonly property color hover: Qt.alpha(text, 0.05)
 
     // lines
-    readonly property color line: "#262223"
-    readonly property color lineStrong: "#4a4240"
+    readonly property color line: surface0
+    readonly property color lineStrong: surface2
 
     // text
-    readonly property color paper: "#ece8e1"
-    readonly property color mute: "#9d958f"
-    readonly property color faint: "#5f5853"
-    readonly property color ghost: "#38332f"
+    readonly property color paper: text
+    readonly property color mute: subtext0
+    readonly property color faint: overlay0
+    readonly property color ghost: surface1
 
     // accent and signals
-    readonly property color accent: "#e2452b"
-    readonly property color accentSoft: Qt.alpha(accent, 0.16)
-    readonly property color calm: "#b9c4ff"   // breaks, reminders
-    readonly property color good: "#9fd49a"   // additions
-    readonly property color bad: "#f0766a"    // deletions, delete buttons
+    readonly property color accent: lavender
+    readonly property color accentSoft: Qt.alpha(accent, 0.14)
+    readonly property color calm: teal        // breaks, reminders
+    readonly property color dusk: pink        // the horizon in the wallpaper
+    readonly property color good: green       // additions
+    readonly property color bad: red          // deletions, delete buttons
+
+    // colours for Canvas code: "#rrggbb", or "rgba(...)" with an alpha
+    function css(c, a) {
+        if (a === undefined)
+            return String(c);
+        return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + a + ")";
+    }
+    // blend two colours, t = 0 gives a, 1 gives b
+    function mix(a, b, t) {
+        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1);
+    }
+    // "r,g,b" for the art engines
+    function rgb(c) {
+        return Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255);
+    }
 
     // type
     readonly property string sans: "Geist"

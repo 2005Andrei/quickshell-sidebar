@@ -1,4 +1,5 @@
 import QtQuick
+import ".."
 import "FishEngine.js" as Engine
 
 // A clockwise school of white fish and stippled echoes (Chaldea "Fish
@@ -12,6 +13,8 @@ Item {
     property int fps: 30
     property int thinning: 2
     property var scene: null
+    property color tint: Theme.lavender
+    onTintChanged: if (scene) scene.tint = Theme.rgb(tint)
     property real lastTick: 0
     readonly property bool running: active && !paused && visible && scene !== null && width > 1 && height > 1
 
@@ -35,6 +38,7 @@ Item {
     Component.onCompleted: {
         scene = Engine.create();
         scene.clear = true;
+        scene.tint = Theme.rgb(root.tint);
         scene.skipGrain = true;
         Engine.thin(scene, root.thinning);
         lastTick = Date.now();
@@ -69,7 +73,7 @@ Item {
             const s = Math.min(width / 720, height / 954);
             ctx.translate((width - 720 * s) / 2, (height - 954 * s) / 2);
             ctx.scale(s, s);
-            ctx.fillStyle = "rgba(255,255,255,.025)";
+            ctx.fillStyle = Theme.css(Theme.text, 0.025);
             ctx.beginPath();
             for (const d of root.scene.grain)
                 ctx.rect(d[0], d[1], d[2], d[2]);
