@@ -1,11 +1,8 @@
-> **CLAUDE is working on a beautiful rework of this sidebar.**
-> This branch (`prototype/sidebar-rework`) rebuilds the whole right sidebar from scratch:
-> a new look, generative art, and new utilities. `main` is untouched, so the
-> original sidebar stays exactly where it was.
-
 a simple quickshell sidebar for personal use, pretty much done
 
 Mainly inspired by end-4 dotfiles, but also other rices I've seen on reddit.
+
+I told Claude to rework the sidebar based on the already existing work using the chaldea library. This is what came of it.
 
 ![rework preview: tasks, agenda, focus, commits, sea](docs/rework-preview.png)
 
